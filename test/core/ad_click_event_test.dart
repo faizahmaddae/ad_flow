@@ -10,12 +10,14 @@ void main() {
       slot: 'interstitial',
       adUnitId: 'i-a',
       isFullScreen: true,
+      responseId: 'resp-1',
       adSourceName: 'AdMob Network',
     );
     const b = AdClickEvent(
       slot: 'interstitial',
       adUnitId: 'i-a',
       isFullScreen: true,
+      responseId: 'resp-1',
       adSourceName: 'AdMob Network',
     );
     expect(a, b);
@@ -27,19 +29,40 @@ void main() {
           slot: 'banner',
           adUnitId: 'i-a',
           isFullScreen: false,
+          responseId: 'resp-1',
           adSourceName: 'AdMob Network',
         ),
       ),
     );
-    expect(a.toString(), 'AdClickEvent(interstitial, i-a, via AdMob Network)');
+    expect(
+      a,
+      isNot(
+        const AdClickEvent(
+          slot: 'interstitial',
+          adUnitId: 'i-a',
+          isFullScreen: true,
+          responseId: 'resp-2',
+          adSourceName: 'AdMob Network',
+        ),
+      ),
+      reason: 'a different ad response is a different click target',
+    );
+    expect(
+      a.toString(),
+      'AdClickEvent(interstitial, i-a, response resp-1, via AdMob Network)',
+    );
   });
 
-  test('clickEventFor carries the fill source when the read succeeds', () {
+  test('clickEventFor carries the response ID and fill source when the read '
+      'succeeds', () {
     final event = clickEventFor(
       slot: 'banner',
       adUnitId: 'b-a',
       isFullScreen: false,
-      response: () => const AdResponseSummary(adSourceName: 'Partner X'),
+      response: () => const AdResponseSummary(
+        responseId: 'resp-9',
+        adSourceName: 'Partner X',
+      ),
     );
     expect(
       event,
@@ -47,12 +70,14 @@ void main() {
         slot: 'banner',
         adUnitId: 'b-a',
         isFullScreen: false,
+        responseId: 'resp-9',
         adSourceName: 'Partner X',
       ),
     );
   });
 
-  test('a response read that throws costs only the source, not the click', () {
+  test('a response read that throws costs only the fill details, not the '
+      'click', () {
     final event = clickEventFor(
       slot: 'app_open',
       adUnitId: 'ao-a',

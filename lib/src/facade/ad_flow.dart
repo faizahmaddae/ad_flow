@@ -828,27 +828,26 @@ class AdFlow {
 
   /// Called once for every click the SDK records on an ad this graph serves —
   /// every format, banners and native ads included, each tagged with its
-  /// slot (5.6, ADR-088). Assignable at any time.
+  /// slot (5.6, ADR-088). A repeat click on the same ad is reported again.
   ///
   /// ad_flow owns the SDK's callbacks, so this is the only way an app can see
   /// a click. Its main use is a **click guard**: one device clicking the same
   /// ads again and again is invalid traffic. AdMob filters it, refunds the
   /// advertisers and holds the publisher responsible, and if it goes on it can
   /// limit ad serving for the app or the whole account. A guard counts these
-  /// clicks and stops showing ads on that device for a while:
+  /// clicks and, after too many, stops ads on that device for a while — the
+  /// README's "Invalid clicks" has a typical one:
   ///
   /// ```dart
   /// ads.onAdClicked = (click) {
-  ///   if (click.isFullScreen) clickGuard.record(DateTime.now());
+  ///   if (click.isFullScreen) clickGuard.record(click);
   /// };
-  /// // at a natural break:
-  /// if (!clickGuard.coolingDown) await ads.interstitialOrNull?.show();
   /// ```
   ///
-  /// While a guard is cooling down, `ads.appOpenOrNull?.stop()` keeps app-open
-  /// ads from showing on resume, and `start()` turns them back on. Startup
-  /// starts the manager once consent settles, so stop it after
-  /// `await ads.whenReady`. A throw from the callback is reported through
+  /// Assignable at any time; it belongs to this `AdFlow`, so set it again
+  /// after a new `initialize`. A click the SDK reports after ad_flow has let go
+  /// of the ad (closed, replaced, disposed) is not reported. A throw, or a
+  /// rejected `Future`, from the callback is reported through
   /// `FlutterError.reportError` and changes nothing in ad_flow.
   void Function(AdClickEvent event)? onAdClicked;
 

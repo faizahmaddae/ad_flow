@@ -731,12 +731,22 @@ if (remoteConfig.getBool('ads_kill_switch')) {
 One device clicking the same ads over and over is invalid traffic: AdMob
 filters it, refunds the advertisers and holds the publisher responsible, and
 if it goes on it can limit ad serving for the app or the whole account.
-`ads.onAdClicked` is the signal a guard needs (`click.slot`,
-`click.isFullScreen`, `click.adSourceName`). A typical guard: after 5
-full-screen clicks in 24 hours, stop calling `show()` for 3 days, and call
-`ads.appOpenOrNull?.stop()` so no app-open ad shows on resume until `start()`
-(startup starts that manager once consent settles, so stop it after `await
-ads.whenReady`). Persist the click times, or a restart resets the guard.
+`ads.onAdClicked` reports every click the SDK records, a repeat click on the
+same ad included (`click.slot`, `click.isFullScreen`, `click.responseId` —
+the same ID means the same ad — and `click.adSourceName`). A typical guard:
+after 5 full-screen clicks in 24 hours, no full-screen ads on that device for
+3 days. Keep the click times in storage, and during the cooldown either:
+
+- call `ads.disableAds()`: nothing loads or shows, banners included (if
+  Remove-Ads uses it too, re-enable only when both allow); or
+- keep banners: skip `show()` and `showAtLaunchIfReady()`, and call
+  `ads.appOpenOrNull?.stop()` so no app-open ad shows on resume — after
+  `await ads.whenReady`, because startup starts that manager once consent
+  settles (the full-screen slots keep loading).
+
+Both last for one `AdFlow`: after every `initialize` (every app start) set
+`onAdClicked` again and re-apply the cooldown; undo it with `enableAds()` /
+`start()` when it ends.
 
 ### "Why aren't my ads showing?"
 

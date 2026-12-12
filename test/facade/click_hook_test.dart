@@ -101,6 +101,7 @@ void main() {
         final ad = format.handles(sdk).single;
         expect(ad.showCalls, 1, reason: 'the ad must be on screen');
         ad.responseSummary = const AdResponseSummary(
+          responseId: 'resp-1',
           adSourceName: 'AdMob Network',
         );
 
@@ -114,6 +115,7 @@ void main() {
           slot: format.slot,
           adUnitId: format.unit,
           isFullScreen: true,
+          responseId: 'resp-1',
           adSourceName: 'AdMob Network',
         );
         expect(clicks, [
@@ -132,6 +134,54 @@ void main() {
         ads.dispose();
       });
     }
+
+    test('each click is credited to the ad on screen when it happened, '
+        'across consecutive ads', () async {
+      // No caps, so the second interstitial may follow the first at once.
+      final ads = await boot(
+        const AdFlowConfig(
+          testMode: false,
+          globalFrequencyCap: FrequencyCap(),
+          interstitial: InterstitialConfig(
+            adUnitId: PlatformAdUnitId(android: 'i-a'),
+            cap: FrequencyCap(),
+          ),
+        ),
+      );
+      final clicks = <AdClickEvent>[];
+      ads.onAdClicked = clicks.add;
+      final controller = ads.interstitial;
+
+      expect(await controller.show(), isTrue);
+      final ad1 = sdk.interstitials.single
+        ..responseSummary = const AdResponseSummary(
+          responseId: 'resp-1',
+          adSourceName: 'Source A',
+        );
+      ad1.simulateClicked();
+      ad1.simulateDismissed();
+      await pumpEventQueue();
+
+      expect(await controller.show(), isTrue);
+      final ad2 = sdk.interstitials.last
+        ..responseSummary = const AdResponseSummary(
+          responseId: 'resp-2',
+          adSourceName: 'Source B',
+        );
+      expect(ad2, isNot(same(ad1)));
+      ad2
+        ..simulateClicked()
+        ..simulateClicked();
+      ad2.simulateDismissed();
+      await pumpEventQueue();
+
+      expect(clicks.map((c) => (c.responseId, c.adSourceName)), [
+        ('resp-1', 'Source A'),
+        ('resp-2', 'Source B'),
+        ('resp-2', 'Source B'),
+      ]);
+      ads.dispose();
+    });
 
     test('a click with no hook set changes nothing', () async {
       final ads = await boot(formats.first.config);
@@ -267,6 +317,20 @@ void main() {
       expect(banner.state.value, isA<AdLoaded>());
       expect(sdk.banners.single.disposed, isFalse);
       banner.dispose();
+      ads.dispose();
+    });
+
+    test('a throwing hook leaves a native ad mounted', () async {
+      final ads = await boot(config);
+      ads.onAdClicked = (_) => throw StateError('click guard bug');
+      final native = ads.native();
+      await native.load();
+
+      sdk.natives.single.simulateEvent(ViewAdEvent.clicked);
+      expect(reported.map((r) => r.exception), contains(isA<StateError>()));
+      expect(native.state.value, isA<AdLoaded>());
+      expect(sdk.natives.single.disposed, isFalse);
+      native.dispose();
       ads.dispose();
     });
   });

@@ -60,6 +60,9 @@ void main() {
           ..canRequestAdsResult = true;
         final coordinator = FullScreenAdCoordinator();
         var enabled = true;
+        // Clicks on the live banner, and the ones the hook received (ADR-088).
+        var clicksSent = 0;
+        var clicksReported = 0;
         fakeAsync((async) {
           final c = BannerAdController(
             sdk: sdk,
@@ -74,6 +77,7 @@ void main() {
             adUnitId: 'unit-b',
             retry: RetryPolicy(const RetryConfig(), random: random.nextDouble),
             coordinator: coordinator,
+            onClicked: (_) => clicksReported++,
           );
 
           void checkInvariants(String afterOp) {
@@ -99,6 +103,13 @@ void main() {
                 reason: '[seed $seed after $afterOp] AdLoaded without handle',
               );
             }
+            expect(
+              clicksReported,
+              clicksSent,
+              reason:
+                  '[seed $seed after $afterOp] every click on the live '
+                  'banner is reported exactly once',
+            );
           }
 
           for (var i = 0; i < opsPerRun; i++) {
@@ -127,9 +138,9 @@ void main() {
               case 6:
                 final live = sdk.banners.where((b) => !b.disposed).toList();
                 if (live.isNotEmpty) {
-                  live.single.simulateEvent(
-                    ViewAdEvent.values[random.nextInt(4)],
-                  );
+                  final event = ViewAdEvent.values[random.nextInt(4)];
+                  live.single.simulateEvent(event);
+                  if (event == ViewAdEvent.clicked) clicksSent++;
                 }
               case 7:
                 async.elapse(Duration(seconds: 1 + random.nextInt(90)));

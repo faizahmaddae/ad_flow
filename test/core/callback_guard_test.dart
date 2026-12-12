@@ -49,6 +49,26 @@ void main() {
     expect(reported.single.exception, isA<StateError>());
   });
 
+  test('a callback returning a TYPED Future that rejects is contained too '
+      '(ADR-088 review: `(click) => prefs.setStringList(...)` returns a '
+      'Future<bool>)', () async {
+    Future<bool> persist() async {
+      await Future<void>.delayed(Duration.zero);
+      throw StateError('disk full');
+    }
+
+    // ignore: prefer_function_declarations_over_variables
+    final void Function() typed = () => persist();
+
+    // catchError's handler must return the Future's type; returning nothing
+    // from a Future<bool> one threw a second, unhandled ArgumentError.
+    guardedCallback(typed, debugName: 'onAdClicked');
+    await pumpEventQueue();
+
+    expect(reported, hasLength(1));
+    expect(reported.single.exception, isA<StateError>());
+  });
+
   test('a normally-completing async callback reports nothing', () async {
     // ignore: prefer_function_declarations_over_variables
     final void Function() ok = () async {

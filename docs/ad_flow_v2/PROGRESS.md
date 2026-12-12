@@ -7,6 +7,9 @@
 > — the 6.1.0 `AdFlow.onAdClicked` hook, back-ported from tag `v5.5.0` on
 > `feat/on-ad-clicked-5.x` (ADR-088). Same code, 5.x docs (README "Invalid
 > clicks"). `flutter analyze` clean; `flutter test` green (see the commit).
+> Review fixes (ADR-088 addendum): typed-`Future` callback isolation,
+> complete guard advice, `AdClickEvent` final + `responseId`, the example's
+> iOS lock for plugin 9.3.0.
 > Not released: needs a `5.x` base branch, a PR and a `v5.6.0` tag.
 
 ## Current phase

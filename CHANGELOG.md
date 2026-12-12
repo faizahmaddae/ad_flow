@@ -8,18 +8,30 @@ hook.
 ### ADDED
 
 - **`AdFlow.onAdClicked`** — called once for every click the SDK records on
-  an ad ad_flow serves: interstitial, rewarded, rewarded interstitial and app
-  open, and banner and native ads. Each `AdClickEvent` carries the `slot`
-  (the format, as in `AdPaidEvent.slot`), the `adUnitId`, `isFullScreen`, and
-  the mediation `adSourceName` when the SDK reported it. ad_flow used to
-  receive the click and drop it, and an app had no other way to see it (it
-  owns the SDK's callbacks). One device clicking the same ads over and over is
-  invalid traffic that AdMob holds the publisher responsible for; the README's
-  "Invalid clicks" section describes a click guard built on this hook.
-  Isolated like `onPaidEvent`: a throwing (or rejecting) callback is reported
-  and changes nothing in ad_flow. Assignable at any time.
+  an ad ad_flow serves (a repeat click on the same ad included): interstitial,
+  rewarded, rewarded interstitial and app open, and banner and native ads.
+  Each `AdClickEvent` carries the `slot` (the format, as in
+  `AdPaidEvent.slot`), the `adUnitId`, `isFullScreen`, and — when the SDK
+  reported them — the `responseId` (the same ID means the same ad) and the
+  mediation `adSourceName`. ad_flow used to receive the click and drop it, and
+  an app had no other way to see it (it owns the SDK's callbacks). One device
+  clicking the same ads over and over is invalid traffic that AdMob holds the
+  publisher responsible for; the README's "Invalid clicks" section describes a
+  click guard built on this hook. Isolated like `onPaidEvent`: a throwing or
+  rejecting callback is reported and changes nothing in ad_flow. Assignable
+  at any time.
 - `onClicked:` on the six controllers' constructors; `AdFlow` passes it for
   you. An `opened` banner/native overlay is not reported as a click.
+
+### FIXED
+
+- A callback that returns a typed `Future` which fails — e.g.
+  `ads.onAdClicked = (c) => prefs.setStringList(...)`, a `Future<bool>` — is
+  now contained like any other: the failure is reported once. It used to
+  raise a second, uncaught `ArgumentError` ("The error handler of
+  Future.catchError must return a value of the future's type"). Applies to
+  every app callback (`onPaidEvent`, `onAdBlocked`, `onConsentChanged`,
+  rewards).
 
 ## 5.5.0
 

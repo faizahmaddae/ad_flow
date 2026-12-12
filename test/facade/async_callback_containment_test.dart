@@ -106,6 +106,61 @@ void main() {
     ads.dispose();
   });
 
+  test('a TYPED Future<bool> rejection from onAdClicked — what '
+      '`(click) => prefs.setStringList(...)` returns — is contained, with no '
+      'second error (ADR-088 review)', () async {
+    final ads = await boot(interstitialCfg);
+    await ads.whenReady;
+    Future<bool> persist(AdClickEvent click) async {
+      await Future<void>.delayed(Duration.zero);
+      throw StateError('disk full');
+    }
+
+    ads.onAdClicked = persist;
+
+    await ads.interstitial.load();
+    await pumpEventQueue();
+    expect(await ads.interstitial.show(), isTrue);
+    sdk.interstitials.last.simulateClicked();
+    await pumpEventQueue();
+
+    expect(reported.where((r) => r.exception is StateError), hasLength(1));
+    expect(
+      reported.where((r) => r.exception is ArgumentError),
+      isEmpty,
+      reason: 'catchError on a Future<bool> used to throw a second error',
+    );
+    sdk.interstitials.last.simulateDismissed();
+    ads.dispose();
+  });
+
+  test(
+    'an ASYNC-rejecting onAdClicked on a BANNER click is contained',
+    () async {
+      final ads = await boot(
+        const AdFlowConfig(
+          testMode: false,
+          banner: BannerConfig(adUnitId: PlatformAdUnitId(android: 'b-a')),
+        ),
+      );
+      await ads.whenReady;
+      ads.onAdClicked = (click) async {
+        await Future<void>.delayed(Duration.zero);
+        throw StateError('banner click async bug');
+      };
+      final banner = ads.banner();
+      await banner.load(width: 320);
+
+      sdk.banners.single.simulateEvent(ViewAdEvent.clicked);
+      await pumpEventQueue();
+
+      expect(reported.where((r) => r.exception is StateError), isNotEmpty);
+      expect(banner.state.value, isA<AdLoaded>());
+      banner.dispose();
+      ads.dispose();
+    },
+  );
+
   test('an ASYNC-rejecting onAdBlocked (void Function(String, AdBlockReason)) '
       'is contained through the dispatch chain', () async {
     final ads = await boot(interstitialCfg);
