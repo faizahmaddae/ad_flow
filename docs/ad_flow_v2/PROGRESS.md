@@ -24,6 +24,11 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
 3. Docs: README §6 (hook + click guard), CHANGELOG, ADR-088, the example logs
    clicks; `public_api_test` pins 69 types.
 
+4. google_mobile_ads 9.3.0 (2026-12-09, after main's last green CI) needs
+   iOS SDK `~> 13.13`; the example's `Podfile.lock` pinned 13.11.0, so
+   `example-build-ios` would have failed on the PR. Lock updated (`pod update`
+   of the two pods), example built for the iOS simulator. RESEARCH §1 has 9.3.0.
+
 Not done — issue part 2, the built-in `clickGuard`: a refusal with its own
 reason needs a new `AdBlockReason` case, which is breaking (ADR-088
 Rejected). The maintainer decides: 7.0, or now with `frequencyCapped`.
