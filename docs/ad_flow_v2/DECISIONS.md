@@ -287,3 +287,34 @@ tests fail), the isolation tests in `error_containment_test.dart` and
 `async_callback_containment_test.dart`, `ad_click_event_test.dart`, and a
 click-count invariant in the interstitial fuzz (without the dispatch, 17 of 24
 seeds fail).
+
+**Addendum (independent review + device check, 2026-12-12).** No blocker in
+the click path. Changed after the review:
+- **Repeat clicks verified on iOS** (simulator, Google's test ads, plugin
+  9.3.0 / iOS SDK 13.13.0): two clicks on one interstitial and two on one
+  banner each reached `onAdClicked`, with one paid event per impression, and
+  `show()` still completed on the close. Android is not run on a device; its
+  `onAdClicked` is documented by Google as "called when a click is recorded",
+  and the issue's AdMob data (36 clicks on 4 impressions) suggests the Android
+  SDK records repeat clicks.
+- **`AdClickEvent` is a `final class`** (apps construct it in tests but never
+  implement it, so a field can be added in a minor) and gained `responseId`
+  (the same ID means the same ad — a guard can tell many clicks on one ad from
+  one click on many).
+- **Guard advice completed** (README, dartdoc): `stop()` covers only resume
+  ads — a guard also skips `showAtLaunch()`, or uses `disableAds()`, which
+  stops every load and show; both, like the hook, belong to one `AdFlow` and
+  are re-applied after every `initialize`.
+- **`guardedCallback` used `catchError`, whose handler must return the
+  Future's type**: a callback returning a failing `Future<bool>` (a
+  `prefs.setStringList` in the hook, which the guard advice invites) raised a
+  second, uncaught `ArgumentError`. Now `then<void>(…, onError:)`; fail-first
+  test in `callback_guard_test.dart` and through the real chain in
+  `async_callback_containment_test.dart`.
+- More tests: attribution across two consecutive ads, a throwing hook on a
+  native ad, an async rejection on a banner click, and a click-count invariant
+  in the banner fuzz (without the dispatch, 9 of 24 seeds fail; on 5.x it
+  also covers the client-side refresh swap).
+- Kept: a click the SDK reports after ad_flow let go of the ad (closed,
+  replaced, disposed) is dropped — the plugin drops events for disposed ads
+  too, and it can never be credited to the wrong ad.

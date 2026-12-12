@@ -29,6 +29,12 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
    `example-build-ios` would have failed on the PR. Lock updated (`pod update`
    of the two pods), example built for the iOS simulator. RESEARCH §1 has 9.3.0.
 
+5. Independent review + device check (ADR-088 addendum): no blocker. Fixed:
+   typed-`Future` callback rejections escaped `guardedCallback`; guard advice
+   completed (`showAtLaunch`, `disableAds`, re-apply per `initialize`);
+   `AdClickEvent` is `final` and has `responseId`; more tests. Repeat clicks
+   on one ad verified on the iOS simulator (2 + 2 clicks reported).
+
 Not done — issue part 2, the built-in `clickGuard`: a refusal with its own
 reason needs a new `AdBlockReason` case, which is breaking (ADR-088
 Rejected). The maintainer decides: 7.0, or now with `frequencyCapped`.

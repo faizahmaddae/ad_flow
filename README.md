@@ -35,7 +35,7 @@ Built on `google_mobile_ads ^9.2.0` (Android + iOS). Upgrading? Read
 Paste into your assistant (Claude Code, Cursor, …) **inside your project**:
 
 ```
-Integrate (or upgrade to) the ad_flow Flutter package, version ^6.0.0. Do not guess its API.
+Integrate (or upgrade to) the ad_flow Flutter package, version ^6.1.0. Do not guess its API.
 
 1. First read ad_flow's README and MIGRATION.md and its public API
    (package:ad_flow/ad_flow.dart in the pub cache). Use only symbols that exist there.
@@ -325,7 +325,7 @@ ads.onPaidEvent = (e) => analytics.logAdImpression(
 );
 
 // Every click the SDK records, any format, tagged like paid events (6.1)
-ads.onAdClicked = (click) => clickGuard.record(click); // see below
+ads.onAdClicked = (click) => clickGuard.record(click); // see Invalid clicks
 
 // "Why aren't my ads showing?"
 ads.onAdBlocked = (slot, reason) => log.info('ad_flow: $slot — ${reason.name}');
@@ -339,11 +339,22 @@ normal — a cap doing its job, a user skipping a rewarded intro.
 **Invalid clicks.** One device clicking the same ads over and over is invalid
 traffic: AdMob filters it, refunds the advertisers and holds the publisher
 responsible, and if it goes on it can limit ad serving for the app or the
-whole account. `onAdClicked` is the signal a guard needs (`click.slot`,
-`click.isFullScreen`, `click.adSourceName`). A typical guard: after 5
-full-screen clicks in 24 hours, stop calling `show()` for 3 days, and call
-`ads.appOpen?.stop()` so no app-open ad shows on resume until `start()`.
-Persist the click times, or a restart resets the guard.
+whole account. `onAdClicked` reports every click the SDK records, a repeat
+click on the same ad included (`click.slot`, `click.isFullScreen`,
+`click.responseId` — the same ID means the same ad — and
+`click.adSourceName`). A typical guard: after 5 full-screen clicks in 24
+hours, no full-screen ads on that device for 3 days. Keep the click times in
+storage, and during the cooldown either:
+
+- call `ads.disableAds()`: nothing loads or shows, banners included (if
+  Remove-Ads uses it too, re-enable only when both allow); or
+- keep banners: skip `show()` and `showAtLaunch()`, and call
+  `ads.appOpen?.stop()` so no app-open ad shows on resume (the full-screen
+  slots keep loading).
+
+Both last for one `AdFlow`: after every `initialize` (every app start) set
+`onAdClicked` again and re-apply the cooldown; undo it with `enableAds()` /
+`start()` when it ends.
 
 ## 7. Testing
 

@@ -45,8 +45,14 @@ void guardedCallback(void Function() callback, {required String debugName}) {
     // async callback — so its rejection can be contained too.
     final Object? result = (callback as Function)();
     if (result is Future) {
-      result.catchError(
-        (Object error, StackTrace stack) => report(error, stack),
+      // `then`, not `catchError`: a catchError handler must return the
+      // Future's own type, so for a typed Future — `(click) =>
+      // prefs.setStringList(...)` returns a `Future<bool>` — reporting and
+      // returning nothing threw a second, unhandled ArgumentError (ADR-088
+      // review). A `then<void>` can always complete.
+      result.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stack) => report(error, stack),
       );
     }
   } catch (error, stack) {
