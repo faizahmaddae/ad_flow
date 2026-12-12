@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/ad_flow_config.dart';
 import '../core/ad_block_reason.dart';
+import '../core/ad_click_event.dart';
 import '../core/ad_controller.dart';
 import '../core/ad_flow_error.dart';
 import '../core/ad_load_state.dart';
@@ -23,6 +24,8 @@ import '../seam/ad_sdk_types.dart';
 class NativeAdController implements AdController {
   /// Creates a controller for the native slot.
   ///
+  /// [onPaid] receives impression-level revenue events, [onClicked] every
+  /// click the SDK records on this native ad (ADR-088).
   /// [coordinator] — when given, a click/open on this native ad is reported to
   /// it, so the app-open manager does not stack an app-open ad on the foreground
   /// event that follows (ADR-042). `AdFlow.native()` passes it for you.
@@ -34,6 +37,7 @@ class NativeAdController implements AdController {
     FullScreenAdCoordinator? coordinator,
     RetryPolicy? retry,
     void Function(AdPaidEvent event)? onPaid,
+    void Function(AdClickEvent event)? onClicked,
     void Function(String slotName, AdBlockReason reason)? onBlocked,
     void Function()? onDisposed,
     DateTime Function()? now,
@@ -44,6 +48,7 @@ class NativeAdController implements AdController {
        _coordinator = coordinator,
        _retry = retry ?? RetryPolicy(const RetryConfig()),
        _onPaid = onPaid,
+       _onClicked = onClicked,
        _onBlocked = onBlocked,
        _onDisposed = onDisposed,
        _now = now ?? DateTime.now;
@@ -58,6 +63,7 @@ class NativeAdController implements AdController {
   final FullScreenAdCoordinator? _coordinator;
   final RetryPolicy _retry;
   final void Function(AdPaidEvent event)? _onPaid;
+  final void Function(AdClickEvent event)? _onClicked;
   final void Function(String slotName, AdBlockReason reason)? _onBlocked;
   final DateTime Function() _now;
   DateTime? _loadedAt;
@@ -93,6 +99,21 @@ class NativeAdController implements AdController {
       () => onPaid(event.taggedWithSlot(slotName)),
       debugName: 'onPaidEvent',
     );
+  }
+
+  /// Reports a click on the mounted native ad to the app, isolated like
+  /// [_dispatchPaid] (ADR-088).
+  void _dispatchClicked() {
+    final onClicked = _onClicked;
+    if (onClicked == null) return;
+    final handle = _handle;
+    final event = clickEventFor(
+      slot: slotName,
+      adUnitId: _adUnitId,
+      isFullScreen: false,
+      response: () => handle?.response,
+    );
+    guardedCallback(() => onClicked(event), debugName: 'onAdClicked');
   }
 
   final ValueNotifier<AdLoadState> _state = ValueNotifier(const AdIdle());
@@ -341,11 +362,15 @@ class NativeAdController implements AdController {
 
   /// A click on this native ad backgrounds the app; tell the coordinator so the
   /// foreground event that follows is treated as a return FROM AN AD, not a
-  /// fresh warm start (ADR-042).
+  /// fresh warm start (ADR-042). A click is also reported to the app
+  /// (ADR-088); an `opened` overlay is not a click.
   void _onViewEvent(ViewAdEvent event) {
     if (_disposed) return;
     switch (event) {
-      case ViewAdEvent.opened || ViewAdEvent.clicked:
+      case ViewAdEvent.clicked:
+        _coordinator?.noteViewAdOpened();
+        _dispatchClicked();
+      case ViewAdEvent.opened:
         _coordinator?.noteViewAdOpened();
       case ViewAdEvent.closed:
         // See BannerAdController._onViewEvent: starts the latch's grace

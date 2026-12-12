@@ -1,3 +1,26 @@
+## 5.6.0
+
+Ad clicks reach the app, for a guard against invalid clicks (issue #21): the
+6.1.0 hook, back-ported so an app on `^5.x` gets it without the 6.0
+migration. **Additive** — nothing changes for an app that does not set the new
+hook.
+
+### ADDED
+
+- **`AdFlow.onAdClicked`** — called once for every click the SDK records on
+  an ad ad_flow serves: interstitial, rewarded, rewarded interstitial and app
+  open, and banner and native ads. Each `AdClickEvent` carries the `slot`
+  (the format, as in `AdPaidEvent.slot`), the `adUnitId`, `isFullScreen`, and
+  the mediation `adSourceName` when the SDK reported it. ad_flow used to
+  receive the click and drop it, and an app had no other way to see it (it
+  owns the SDK's callbacks). One device clicking the same ads over and over is
+  invalid traffic that AdMob holds the publisher responsible for; the README's
+  "Invalid clicks" section describes a click guard built on this hook.
+  Isolated like `onPaidEvent`: a throwing (or rejecting) callback is reported
+  and changes nothing in ad_flow. Assignable at any time.
+- `onClicked:` on the six controllers' constructors; `AdFlow` passes it for
+  you. An `opened` banner/native overlay is not reported as a click.
+
 ## 5.5.0
 
 An **App Store compliance** release: the consent flow now asks Apple's

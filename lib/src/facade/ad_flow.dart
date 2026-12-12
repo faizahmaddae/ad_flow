@@ -13,6 +13,7 @@ import '../controllers/native_ad_controller.dart';
 import '../controllers/rewarded_ad_controller.dart';
 import '../controllers/rewarded_interstitial_ad_controller.dart';
 import '../core/ad_block_reason.dart';
+import '../core/ad_click_event.dart';
 import '../core/ad_controller.dart';
 import '../core/ad_flow_error.dart';
 import '../core/callback_guard.dart';
@@ -107,6 +108,7 @@ class AdFlow {
         adUnitId: interstitialId,
         retry: _retry,
         onPaid: _dispatchPaid,
+        onClicked: _dispatchClicked,
         onBlocked: _dispatchBlocked,
       );
     }
@@ -122,6 +124,7 @@ class AdFlow {
         adUnitId: rewardedId,
         retry: _retry,
         onPaid: _dispatchPaid,
+        onClicked: _dispatchClicked,
         onBlocked: _dispatchBlocked,
       );
     }
@@ -148,6 +151,7 @@ class AdFlow {
         showIntro: rewardedIntroPresenter,
         retry: _retry,
         onPaid: _dispatchPaid,
+        onClicked: _dispatchClicked,
         onBlocked: _dispatchBlocked,
       );
     }
@@ -163,6 +167,7 @@ class AdFlow {
         adUnitId: appOpenId,
         retry: _retry,
         onPaid: _dispatchPaid,
+        onClicked: _dispatchClicked,
         onBlocked: _dispatchBlocked,
       );
       _appOpenController = appOpenController;
@@ -821,6 +826,34 @@ class AdFlow {
 
   void _dispatchPaid(AdPaidEvent event) => onPaidEvent?.call(event);
 
+  /// Called once for every click the SDK records on an ad this graph serves —
+  /// every format, banners and native ads included, each tagged with its
+  /// slot (5.6, ADR-088). Assignable at any time.
+  ///
+  /// ad_flow owns the SDK's callbacks, so this is the only way an app can see
+  /// a click. Its main use is a **click guard**: one device clicking the same
+  /// ads again and again is invalid traffic. AdMob filters it, refunds the
+  /// advertisers and holds the publisher responsible, and if it goes on it can
+  /// limit ad serving for the app or the whole account. A guard counts these
+  /// clicks and stops showing ads on that device for a while:
+  ///
+  /// ```dart
+  /// ads.onAdClicked = (click) {
+  ///   if (click.isFullScreen) clickGuard.record(DateTime.now());
+  /// };
+  /// // at a natural break:
+  /// if (!clickGuard.coolingDown) await ads.interstitialOrNull?.show();
+  /// ```
+  ///
+  /// While a guard is cooling down, `ads.appOpenOrNull?.stop()` keeps app-open
+  /// ads from showing on resume, and `start()` turns them back on. Startup
+  /// starts the manager once consent settles, so stop it after
+  /// `await ads.whenReady`. A throw from the callback is reported through
+  /// `FlutterError.reportError` and changes nothing in ad_flow.
+  void Function(AdClickEvent event)? onAdClicked;
+
+  void _dispatchClicked(AdClickEvent event) => onAdClicked?.call(event);
+
   /// Called (isolated) after every consent flow or consent mutation
   /// completes: the initial background flow, an ADR-035 retry that finally
   /// succeeds, a privacy-options form the user may have used to change or
@@ -1249,6 +1282,7 @@ class AdFlow {
       coordinator: _coordinator,
       retry: RetryPolicy(_config.retry),
       onPaid: _dispatchPaid,
+      onClicked: _dispatchClicked,
       onBlocked: _dispatchBlocked,
       onDisposed: () => _mintedViewControllers.remove(controller),
       heightMemory: _bannerHeights,
@@ -1291,6 +1325,7 @@ class AdFlow {
       coordinator: _coordinator,
       retry: RetryPolicy(_config.retry),
       onPaid: _dispatchPaid,
+      onClicked: _dispatchClicked,
       onBlocked: _dispatchBlocked,
       onDisposed: () => _mintedViewControllers.remove(controller),
     );

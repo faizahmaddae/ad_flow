@@ -58,7 +58,7 @@ Set up the ad_flow Flutter package (AdMob) in my project. Do it idiomatically �
    • If you find any: show me what it is, then REPLACE it with ad_flow equivalents and remove the
      old implementation (and the direct google_mobile_ads dependency if nothing else uses it).
    • If none: do a clean fresh integration.
-3. Add ad_flow: ^5.4.0 to pubspec and meet its min versions (Flutter >=3.38.1, iOS 13,
+3. Add ad_flow: ^5.6.0 to pubspec and meet its min versions (Flutter >=3.38.1, iOS 13,
    Android minSdk 24 / compileSdk 36). Platform setup: Android APPLICATION_ID meta-data, iOS
    GADApplicationIdentifier + NSUserTrackingUsageDescription + SKAdNetworkItems. Remind me to
    publish & verify app-ads.txt.
@@ -106,7 +106,7 @@ to anchoredSize: AnchoredBannerSize.classic to keep the old ~60dp height).
 
 ```yaml
 dependencies:
-  ad_flow: ^5.4.0
+  ad_flow: ^5.6.0
 ```
 
 Requirements (from `google_mobile_ads` 9.2): Flutter ≥ 3.38.1, Dart ≥ 3.10,
@@ -702,6 +702,9 @@ ads.onPaidEvent = (e) => analytics.logAdImpression(
   adSource: e.adSourceName,  // winning mediation network, when known
 );
 
+ads.onAdClicked = (click) => clickGuard.record(click); // every click the SDK
+                             // records, any format (5.6) — see Invalid clicks
+
 ads.interstitial.response;   // AdResponseSummary? — which network filled the
                              // warm ad (mediation diagnostics)
 
@@ -722,6 +725,18 @@ if (remoteConfig.getBool('ads_kill_switch')) {
   ads.enableAds();
 }
 ```
+
+### Invalid clicks
+
+One device clicking the same ads over and over is invalid traffic: AdMob
+filters it, refunds the advertisers and holds the publisher responsible, and
+if it goes on it can limit ad serving for the app or the whole account.
+`ads.onAdClicked` is the signal a guard needs (`click.slot`,
+`click.isFullScreen`, `click.adSourceName`). A typical guard: after 5
+full-screen clicks in 24 hours, stop calling `show()` for 3 days, and call
+`ads.appOpenOrNull?.stop()` so no app-open ad shows on resume until `start()`
+(startup starts that manager once consent settles, so stop it after `await
+ads.whenReady`). Persist the click times, or a restart resets the guard.
 
 ### "Why aren't my ads showing?"
 

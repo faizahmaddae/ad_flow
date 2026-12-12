@@ -80,6 +80,32 @@ void main() {
     ads.dispose();
   });
 
+  test('an ASYNC-rejecting onAdClicked (void Function(AdClickEvent)) is '
+      'contained through the controller→facade dispatch (ADR-088)', () async {
+    final ads = await boot(interstitialCfg);
+    await ads.whenReady;
+    ads.onAdClicked = (click) async {
+      await Future<void>.delayed(Duration.zero);
+      throw StateError('click guard async bug');
+    };
+
+    await ads.interstitial.load();
+    await pumpEventQueue();
+    expect(await ads.interstitial.show(), isTrue);
+    sdk.interstitials.last.simulateClicked();
+    await pumpEventQueue();
+
+    expect(
+      reported.where((r) => r.exception is StateError),
+      isNotEmpty,
+      reason:
+          'the async click-hook rejection must be reported, proving its '
+          'Future was observed and not dropped by the void wrapper',
+    );
+    sdk.interstitials.last.simulateDismissed();
+    ads.dispose();
+  });
+
   test('an ASYNC-rejecting onAdBlocked (void Function(String, AdBlockReason)) '
       'is contained through the dispatch chain', () async {
     final ads = await boot(interstitialCfg);

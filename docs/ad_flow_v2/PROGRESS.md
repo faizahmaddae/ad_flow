@@ -1,5 +1,14 @@
 # PROGRESS — ad_flow v2/v3/v4/v5
 
+> **5.x maintenance line.** `main` is on 6.x; its `PROGRESS.md` is the live
+> record. This branch carries 5.x back-ports only.
+>
+> **Phase 35 (5.x) — 5.6.0: ad clicks reach the app (issue #21, 2026-12-12)**
+> — the 6.1.0 `AdFlow.onAdClicked` hook, back-ported from tag `v5.5.0` on
+> `feat/on-ad-clicked-5.x` (ADR-088). Same code, 5.x docs (README "Invalid
+> clicks"). `flutter analyze` clean; `flutter test` green (see the commit).
+> Not released: needs a `5.x` base branch, a PR and a `v5.6.0` tag.
+
 ## Current phase
 **Phase 33 — 5.5.0 consent order: GDPR first, ATT last (2026-11-18)** — implemented on branch `claude/ads-package-review-a0fe65`, NOT yet released (no PR, no tag). ADR-082.
 

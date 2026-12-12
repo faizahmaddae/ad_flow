@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:ad_flow/src/config/ad_flow_config.dart';
 import 'package:ad_flow/src/core/ad_block_reason.dart';
+import 'package:ad_flow/src/core/ad_click_event.dart';
 import 'package:ad_flow/src/controllers/banner_ad_controller.dart';
 import 'package:ad_flow/src/controllers/full_screen_ad_controller_base.dart';
 import 'package:ad_flow/src/controllers/interstitial_ad_controller.dart';
@@ -656,6 +657,48 @@ void main() {
         async.flushMicrotasks();
         expect(controller.state.value, isA<AdLoaded>());
         expect(reported, isNotEmpty);
+        controller.dispose();
+      });
+    });
+
+    test('a throwing onClicked never becomes a zone error or breaks the show '
+        '(ADR-088)', () {
+      fakeAsync((async) {
+        final clicks = <AdClickEvent>[];
+        final controller = InterstitialAdController(
+          sdk: sdk,
+          gate: AdGate(canRequestAds: () async => true, isEnabled: () => true),
+          caps: caps,
+          coordinator: coordinator,
+          config: const InterstitialConfig(
+            adUnitId: PlatformAdUnitId(android: 'unit-i'),
+          ),
+          adUnitId: 'unit-i',
+          retry: RetryPolicy(const RetryConfig(), random: () => 0.5),
+          onClicked: (click) {
+            clicks.add(click);
+            throw StateError('click guard bug');
+          },
+        );
+        unawaited(controller.load());
+        async.elapse(const Duration(seconds: 1));
+        bool? dispatched;
+        unawaited(controller.show().then((shown) => dispatched = shown));
+        async.flushMicrotasks();
+        expect(dispatched, isTrue);
+        expect(controller.state.value, isA<AdShowing>());
+
+        sdk.interstitials.single.simulateClicked();
+        async.flushMicrotasks();
+        expect(clicks.single.slot, InterstitialAdController.slotName);
+        expect(reported, isNotEmpty);
+        expect(controller.state.value, isA<AdShowing>());
+        expect(coordinator.isFullScreenAdVisible, isTrue);
+
+        sdk.interstitials.single.simulateDismissed();
+        async.elapse(const Duration(seconds: 1));
+        expect(coordinator.isFullScreenAdVisible, isFalse);
+        expect(controller.state.value, isA<AdLoaded>());
         controller.dispose();
       });
     });

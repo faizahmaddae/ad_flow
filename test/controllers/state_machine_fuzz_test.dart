@@ -175,6 +175,9 @@ void main() {
         var enabled = true;
         var generation = 0;
         var now = DateTime(2026, 7, 17, 12);
+        // Clicks on the ad on screen, and the ones the hook received (ADR-088).
+        var clicksSent = 0;
+        var clicksReported = 0;
         fakeAsync((async) {
           final caps = _HoldableCaps(
             StoredFrequencyCapPolicy(
@@ -198,6 +201,7 @@ void main() {
             ),
             adUnitId: 'unit-i',
             retry: RetryPolicy(const RetryConfig(), random: random.nextDouble),
+            onClicked: (_) => clicksReported++,
             now: () => now,
           );
 
@@ -243,6 +247,13 @@ void main() {
                   '[seed $seed after $afterOp] coordinator claim must track '
                   'AdShowing exactly (single controller in this run)',
             );
+            expect(
+              clicksReported,
+              clicksSent,
+              reason:
+                  '[seed $seed after $afterOp] every click on the ad on '
+                  'screen is reported exactly once',
+            );
           }
 
           for (var i = 0; i < opsPerRun; i++) {
@@ -269,6 +280,8 @@ void main() {
               case 6:
                 final ad = shownAd;
                 if (ad != null && !ad.disposed && c.state.value is AdShowing) {
+                  ad.simulateClicked();
+                  clicksSent++;
                   ad.simulateDismissed();
                   shownAd = null;
                 }
