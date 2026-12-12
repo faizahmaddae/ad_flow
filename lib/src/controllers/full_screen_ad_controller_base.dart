@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/ad_flow_config.dart';
 import '../core/ad_block_reason.dart';
+import '../core/ad_click_event.dart';
 import '../core/ad_controller.dart';
 import '../core/ad_flow_error.dart';
 import '../core/ad_load_state.dart';
@@ -31,6 +32,8 @@ import '../seam/ad_sdk_types.dart';
 abstract class FullScreenAdControllerBase implements FullScreenAdController {
   /// Wires the shared engine. [slot] names this format for the gate/caps
   /// (e.g. `'interstitial'`). [adUnitId] is already platform-resolved.
+  /// [onClicked] receives every click the SDK records on this slot's ads
+  /// (ADR-088).
   FullScreenAdControllerBase({
     required AdSdk sdk,
     required AdGate gate,
@@ -41,6 +44,7 @@ abstract class FullScreenAdControllerBase implements FullScreenAdController {
     Duration? maxAdAge,
     RetryPolicy? retry,
     void Function(AdPaidEvent event)? onPaid,
+    void Function(AdClickEvent event)? onClicked,
     void Function(String slot, AdBlockReason reason)? onBlocked,
     DateTime Function()? now,
   }) : _sdk = sdk,
@@ -50,6 +54,7 @@ abstract class FullScreenAdControllerBase implements FullScreenAdController {
        _maxAdAge = maxAdAge,
        _retry = retry ?? RetryPolicy(const RetryConfig()),
        _onPaid = onPaid,
+       _onClicked = onClicked,
        _onBlocked = onBlocked,
        _now = now ?? DateTime.now;
 
@@ -71,6 +76,7 @@ abstract class FullScreenAdControllerBase implements FullScreenAdController {
   final Duration? _maxAdAge;
   final RetryPolicy _retry;
   final void Function(AdPaidEvent event)? _onPaid;
+  final void Function(AdClickEvent event)? _onClicked;
   final void Function(String slot, AdBlockReason reason)? _onBlocked;
   final DateTime Function() _now;
   DateTime? _loadedAt;
@@ -743,7 +749,11 @@ abstract class FullScreenAdControllerBase implements FullScreenAdController {
               : AdShowResult.failed(error),
         );
         unawaited(load()); // AdFailed passes the load guard → AdLoading
-      case AdImpressionEvent() || AdClickedEvent():
+      case AdClickedEvent():
+        // Reported, and nothing else: a click changes no state here. The
+        // subscription belongs to the current handle, so it is the ad clicked.
+        _dispatchClicked();
+      case AdImpressionEvent():
         break;
     }
   }
@@ -757,6 +767,22 @@ abstract class FullScreenAdControllerBase implements FullScreenAdController {
       () => onPaid(event.taggedWithSlot(slot)),
       debugName: 'onPaidEvent',
     );
+  }
+
+  /// Reports a click on this slot's ad to the app, isolated like
+  /// [_dispatchPaid]: the app needs the click for a guard against invalid
+  /// clicks, and only ad_flow receives it (ADR-088).
+  void _dispatchClicked() {
+    final onClicked = _onClicked;
+    if (onClicked == null) return;
+    final handle = _handle;
+    final event = clickEventFor(
+      slot: slot,
+      adUnitId: adUnitId,
+      isFullScreen: true,
+      response: () => handle?.response,
+    );
+    guardedCallback(() => onClicked(event), debugName: 'onAdClicked');
   }
 
   /// Records the impression for an ad that reached the screen, exactly once.

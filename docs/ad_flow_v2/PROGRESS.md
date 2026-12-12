@@ -7,6 +7,29 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
 
 ## Current phase
 
+**Phase 35 — 6.1.0 / 5.6.0: ad clicks reach the app (issue #21,
+2026-12-12)** — implemented, not pushed (ADR-088). 6.1.0 on
+`feat/on-ad-clicked` (from `main` at 6.0.0); the 5.6.0 back-port on
+`feat/on-ad-clicked-5.x` (from tag `v5.5.0`) — every app is still on `^5.x`.
+
+1. `AdFlow.onAdClicked` + `AdClickEvent` (`slot`, `adUnitId`, `isFullScreen`,
+   `adSourceName`): every click the SDK records, all six formats, isolated
+   through `guardedCallback`. The full-screen engine used to drop the click;
+   banner/native used it only for the ADR-042 latch.
+2. Tests: `test/facade/click_hook_test.dart` (10, neuter-checked: 9 fail
+   without the dispatch), `test/core/ad_click_event_test.dart`, one test each
+   in `error_containment_test.dart` / `async_callback_containment_test.dart`,
+   and a click-count invariant in the interstitial fuzz (neuter: 17 of 24
+   seeds fail). 647 tests on 6.1.0.
+3. Docs: README §6 (hook + click guard), CHANGELOG, ADR-088, the example logs
+   clicks; `public_api_test` pins 69 types.
+
+Not done — issue part 2, the built-in `clickGuard`: a refusal with its own
+reason needs a new `AdBlockReason` case, which is breaking (ADR-088
+Rejected). The maintainer decides: 7.0, or now with `frequencyCapped`.
+
+## Previous phase
+
 **Phase 34 — 6.0.0, the simplification release (2026-11-18)** — **shipped and
 published** (ADR-083…087). 5.5.0: PR #19 squash-merged as `8416e87`, tag
 `v5.5.0`, on pub.dev. 6.0.0: PR #20 squash-merged as `51015be`, tag `v6.0.0`,
@@ -130,11 +153,18 @@ Done (one commit each, tree green after each):
 
 ## Next (ordered)
 
-1. Device check left: the client-driven `attExplainer` primer with a real
+1. Release Phase 35 (needs the maintainer's OK): push both branches; PR
+   6.1.0 into `main`; for 5.6.0 a `5.x` base branch from `v5.5.0` and a PR
+   into it (CI runs only on PRs to `main` — run the checks locally or widen
+   `ci.yml` on that branch). Tag each after its merge (`publish.yml` runs
+   format/analyze/test again and checks the tag against the pubspec).
+2. The app that reported the click spike adds its guard on 5.6.0 (5 clicks in
+   24 h → no full-screen ads for 3 days), then AdMob is read by app version.
+3. Device check left: the client-driven `attExplainer` primer with a real
    app ID that has no console IDFA message (iOS item 16, Android item 17).
-2. Apps still on `^5.x` get the ATT-order fix with a plain `pub upgrade`
+4. Apps still on `^5.x` get the ATT-order fix with a plain `pub upgrade`
    (5.5.0); 6.0 needs the migration below.
-3. Migrate the nine apps (one session per app, in its own repo), deleting their
+5. Migrate the nine apps (one session per app, in its own repo), deleting their
    wrappers: wait-for-close adapters, `FullScreenPacing`, `PrivacyOptionsMirror`,
    nahjal's `ConsentThenAttGateway` + TCF channel, launch-wait code, debug
    placeholder IDs, and the `consentExplainer` argument (novels, jadval,
@@ -143,7 +173,7 @@ Done (one commit each, tree green after each):
 ## How to verify
 
 `dart format --output=none --set-exit-if-changed .` && `flutter analyze` &&
-`flutter test` (≈630 tests) && `cd example && flutter analyze && flutter test`
+`flutter test` (≈650 tests) && `cd example && flutter analyze && flutter test`
 && `dart pub publish --dry-run`.
 
 ## Traps hit this phase

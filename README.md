@@ -59,7 +59,7 @@ Integrate (or upgrade to) the ad_flow Flutter package, version ^6.0.0. Do not gu
 
 ```yaml
 dependencies:
-  ad_flow: ^6.0.0
+  ad_flow: ^6.1.0
 ```
 
 Requirements (from `google_mobile_ads` 9.2): Flutter ≥ 3.38.1, Dart ≥ 3.10,
@@ -324,6 +324,9 @@ ads.onPaidEvent = (e) => analytics.logAdImpression(
   adSource: e.adSourceName, // winning mediation network, when known
 );
 
+// Every click the SDK records, any format, tagged like paid events (6.1)
+ads.onAdClicked = (click) => clickGuard.record(click); // see below
+
 // "Why aren't my ads showing?"
 ads.onAdBlocked = (slot, reason) => log.info('ad_flow: $slot — ${reason.name}');
 await ads.openAdInspector(); // debug overlay on a test device
@@ -332,6 +335,15 @@ await ads.openAdInspector(); // debug overlay on a test device
 A refused load is a state of its own (`AdBlocked(reason)`), so a
 `ValueListenableBuilder` on a slot's `state` can show it. Most reasons are
 normal — a cap doing its job, a user skipping a rewarded intro.
+
+**Invalid clicks.** One device clicking the same ads over and over is invalid
+traffic: AdMob filters it, refunds the advertisers and holds the publisher
+responsible, and if it goes on it can limit ad serving for the app or the
+whole account. `onAdClicked` is the signal a guard needs (`click.slot`,
+`click.isFullScreen`, `click.adSourceName`). A typical guard: after 5
+full-screen clicks in 24 hours, stop calling `show()` for 3 days, and call
+`ads.appOpen?.stop()` so no app-open ad shows on resume until `start()`.
+Persist the click times, or a restart resets the guard.
 
 ## 7. Testing
 

@@ -35,6 +35,7 @@ class RewardedInterstitialAdController extends FullScreenAdControllerBase {
     required RewardedIntroPresenter showIntro,
     super.retry,
     super.onPaid,
+    super.onClicked,
     super.onBlocked,
     super.now,
   }) : _config = config,

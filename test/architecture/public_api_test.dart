@@ -307,11 +307,12 @@ class _PrivateClass {}
 );
 """;
 
-/// The pinned public API of `package:ad_flow/ad_flow.dart`: 68 types and
-/// 4 helper functions (6.0.0).
+/// The pinned public API of `package:ad_flow/ad_flow.dart`: 69 types and
+/// 4 helper functions (6.1.0: `AdClickEvent` added).
 const expected = <String>{
   'AdBlockReason',
   'AdBlocked',
+  'AdClickEvent',
   'AdConsentStatus',
   'AdController',
   'AdFailed',

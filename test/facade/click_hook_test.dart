@@ -1,0 +1,294 @@
+import 'package:ad_flow/ad_flow.dart';
+import 'package:ad_flow/ad_flow_testing.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/show.dart';
+
+/// `AdFlow.onAdClicked` (6.1, ADR-088, issue #21): the SDK's click callback
+/// reaches the app — once per recorded click, tagged with the slot — so an
+/// app can build a guard against invalid clicks. Before 6.1 the full-screen
+/// engine received the click and dropped it, and the app had no other way to
+/// see it (ad_flow owns the SDK's callbacks).
+void main() {
+  late FakeAdSdk sdk;
+  late List<FlutterErrorDetails> reported;
+  FlutterExceptionHandler? previousOnError;
+
+  setUp(() {
+    sdk = FakeAdSdk()
+      ..enforceConsentGate = true
+      ..canRequestAdsResult = true;
+    reported = [];
+    previousOnError = FlutterError.onError;
+    FlutterError.onError = reported.add;
+  });
+  tearDown(() {
+    FlutterError.onError = previousOnError;
+    sdk.dispose();
+  });
+
+  Future<AdFlow> boot(AdFlowConfig config) async {
+    final ads = await AdFlow.initialize(
+      config,
+      sdk: sdk,
+      store: InMemoryKeyValueStore(),
+      platform: AdPlatform.android,
+      rewardedIntroPresenter: (_) async => true,
+    );
+    await ads.whenReady;
+    await pumpEventQueue();
+    return ads;
+  }
+
+  final formats = <_Format>[
+    _Format(
+      slot: InterstitialAdController.slotName,
+      config: const AdFlowConfig(
+        testMode: false,
+        interstitial: InterstitialConfig(
+          adUnitId: PlatformAdUnitId(android: 'i-a'),
+        ),
+      ),
+      unit: 'i-a',
+      controller: (ads) => ads.interstitial!,
+      handles: (sdk) => sdk.interstitials,
+    ),
+    _Format(
+      slot: RewardedAdController.slotName,
+      config: const AdFlowConfig(
+        testMode: false,
+        rewarded: RewardedConfig(adUnitId: PlatformAdUnitId(android: 'r-a')),
+      ),
+      unit: 'r-a',
+      controller: (ads) => ads.rewarded!,
+      handles: (sdk) => sdk.rewardeds,
+    ),
+    _Format(
+      slot: RewardedInterstitialAdController.slotName,
+      config: const AdFlowConfig(
+        testMode: false,
+        rewardedInterstitial: RewardedInterstitialConfig(
+          adUnitId: PlatformAdUnitId(android: 'ri-a'),
+        ),
+      ),
+      unit: 'ri-a',
+      controller: (ads) => ads.rewardedInterstitial!,
+      handles: (sdk) => sdk.rewardedInterstitials,
+    ),
+    _Format(
+      slot: AppOpenAdController.slotName,
+      config: const AdFlowConfig(
+        testMode: false,
+        appOpen: AppOpenConfig(adUnitId: PlatformAdUnitId(android: 'ao-a')),
+      ),
+      unit: 'ao-a',
+      controller: (ads) => ads.appOpen!.controller,
+      handles: (sdk) => sdk.appOpens,
+    ),
+  ];
+
+  group('full-screen formats', () {
+    for (final format in formats) {
+      test('${format.slot}: every click is reported once, with its slot, '
+          'unit and source', () async {
+        final ads = await boot(format.config);
+        final clicks = <AdClickEvent>[];
+        ads.onAdClicked = clicks.add;
+        final controller = format.controller(ads);
+        expect(controller.state.value, isA<AdLoaded>());
+
+        final result = controller.show();
+        await pumpEventQueue();
+        final ad = format.handles(sdk).single;
+        expect(ad.showCalls, 1, reason: 'the ad must be on screen');
+        ad.responseSummary = const AdResponseSummary(
+          adSourceName: 'AdMob Network',
+        );
+
+        ad
+          ..simulateClicked()
+          ..simulateClicked()
+          ..simulateClicked();
+        await pumpEventQueue();
+
+        final expected = AdClickEvent(
+          slot: format.slot,
+          adUnitId: format.unit,
+          isFullScreen: true,
+          adSourceName: 'AdMob Network',
+        );
+        expect(clicks, [
+          expected,
+          expected,
+          expected,
+        ], reason: 'once per click, no more, each tagged with the slot');
+
+        // A click changes nothing else: the show completes on the close and
+        // the next ad loads.
+        ad.simulateDismissed();
+        expect((await result).shown, isTrue);
+        await pumpEventQueue();
+        expect(controller.state.value, isA<AdLoaded>());
+        expect(reported, isEmpty);
+        ads.dispose();
+      });
+    }
+
+    test('a click with no hook set changes nothing', () async {
+      final ads = await boot(formats.first.config);
+      final controller = ads.interstitial!;
+      final result = controller.show();
+      await pumpEventQueue();
+      final ad = sdk.interstitials.single;
+
+      ad.simulateClicked();
+      await pumpEventQueue();
+      expect(controller.state.value, isA<AdShowing>());
+
+      ad.simulateDismissed();
+      expect((await result).shown, isTrue);
+      expect(reported, isEmpty);
+      ads.dispose();
+    });
+
+    test('the hook is read at click time, so it can be set while an ad is on '
+        'screen', () async {
+      final ads = await boot(formats.first.config);
+      final shown = await dispatch(ads.interstitial!.show());
+      expect(shown, isTrue);
+
+      final clicks = <AdClickEvent>[];
+      ads.onAdClicked = clicks.add;
+      sdk.interstitials.single.simulateClicked();
+      await pumpEventQueue();
+      expect(clicks.single.slot, InterstitialAdController.slotName);
+
+      ads.onAdClicked = null;
+      sdk.interstitials.single.simulateClicked();
+      await pumpEventQueue();
+      expect(clicks, hasLength(1));
+      sdk.interstitials.single.simulateDismissed();
+      ads.dispose();
+    });
+
+    test('a throwing hook is isolated: reported, and the show and the next '
+        'load go on', () async {
+      final ads = await boot(formats.first.config);
+      ads.onAdClicked = (_) => throw StateError('click guard bug');
+      final controller = ads.interstitial!;
+      final result = controller.show();
+      await pumpEventQueue();
+      final ad = sdk.interstitials.single;
+
+      ad.simulateClicked();
+      await pumpEventQueue();
+      expect(
+        reported.map((r) => r.exception),
+        contains(isA<StateError>()),
+        reason: 'the throw must be reported, not swallowed',
+      );
+      expect(controller.state.value, isA<AdShowing>());
+
+      ad.simulateDismissed();
+      expect((await result).shown, isTrue);
+      await pumpEventQueue();
+      expect(controller.state.value, isA<AdLoaded>());
+      expect(sdk.interstitials, hasLength(2), reason: 'the next ad loaded');
+      ads.dispose();
+    });
+  });
+
+  group('banner and native ads', () {
+    const config = AdFlowConfig(
+      testMode: false,
+      banner: BannerConfig(adUnitId: PlatformAdUnitId(android: 'b-a')),
+      nativeAd: NativeConfig(
+        adUnitId: PlatformAdUnitId(android: 'n-a'),
+        templateKind: NativeTemplateKind.small,
+      ),
+    );
+
+    test('a banner click is reported once, tagged banner and not '
+        'full-screen; an opened overlay is not a click', () async {
+      final ads = await boot(config);
+      final clicks = <AdClickEvent>[];
+      ads.onAdClicked = clicks.add;
+      final banner = ads.banner();
+      await banner.load(width: 320);
+      final ad = sdk.banners.single
+        ..responseSummary = const AdResponseSummary(adSourceName: 'Partner X');
+
+      ad.simulateEvent(ViewAdEvent.opened);
+      ad.simulateEvent(ViewAdEvent.impression);
+      ad.simulateEvent(ViewAdEvent.closed);
+      expect(clicks, isEmpty);
+
+      ad.simulateEvent(ViewAdEvent.clicked);
+      expect(clicks, [
+        const AdClickEvent(
+          slot: BannerAdController.slotName,
+          adUnitId: 'b-a',
+          isFullScreen: false,
+          adSourceName: 'Partner X',
+        ),
+      ]);
+      expect(banner.state.value, isA<AdLoaded>());
+      banner.dispose();
+      ads.dispose();
+    });
+
+    test('a native click is reported once, tagged native and not '
+        'full-screen', () async {
+      final ads = await boot(config);
+      final clicks = <AdClickEvent>[];
+      ads.onAdClicked = clicks.add;
+      final native = ads.native();
+      await native.load();
+
+      sdk.natives.single
+        ..simulateEvent(ViewAdEvent.opened)
+        ..simulateEvent(ViewAdEvent.clicked);
+      expect(clicks, [
+        const AdClickEvent(
+          slot: NativeAdController.slotName,
+          adUnitId: 'n-a',
+          isFullScreen: false,
+        ),
+      ]);
+      expect(native.state.value, isA<AdLoaded>());
+      native.dispose();
+      ads.dispose();
+    });
+
+    test('a throwing hook leaves a banner mounted', () async {
+      final ads = await boot(config);
+      ads.onAdClicked = (_) => throw StateError('click guard bug');
+      final banner = ads.banner();
+      await banner.load(width: 320);
+
+      sdk.banners.single.simulateEvent(ViewAdEvent.clicked);
+      expect(reported.map((r) => r.exception), contains(isA<StateError>()));
+      expect(banner.state.value, isA<AdLoaded>());
+      expect(sdk.banners.single.disposed, isFalse);
+      banner.dispose();
+      ads.dispose();
+    });
+  });
+}
+
+class _Format {
+  const _Format({
+    required this.slot,
+    required this.config,
+    required this.unit,
+    required this.controller,
+    required this.handles,
+  });
+
+  final String slot;
+  final AdFlowConfig config;
+  final String unit;
+  final FullScreenAdControllerBase Function(AdFlow ads) controller;
+  final List<FakeFullScreenAdHandle> Function(FakeAdSdk sdk) handles;
+}

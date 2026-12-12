@@ -235,3 +235,55 @@ of claiming no ad could come. Disposing the manager now also ends a pending
 wait (it used to run until `maxWait`) — "disposed WHILE waiting" in the same
 suite, neuter-checked.
 
+## ADR-088 — Ad clicks reach the app: `AdFlow.onAdClicked` · accepted (2026-12-12)
+
+**Context.** Issue #21. The seam maps the SDK's click callback to
+`AdClickedEvent` (full-screen) and `ViewAdEvent.clicked` (banner/native), but
+the full-screen engine dropped it and the view controllers used it only for
+the ADR-042 latch. ad_flow owns every SDK callback, so an app could not see a
+click at all; the app-lifecycle route does not work either (on Android the app
+is already in the background under the ad's activity). An app on ad_flow saw
+AdMob report 4 interstitial impressions with 36 clicks, then 3 with 81, then 3
+with 192: one device, growing daily — invalid traffic that Google filters and
+holds the publisher responsible for, with the private invalid-clicks form
+retired. The usual protection is a client-side click guard, and it needs a
+click signal. Plugin source (9.3.0) checked: every format's click reaches Dart
+through `_invokeOnAdClicked` — Android `FlutterFullScreenContentCallback` and
+`FlutterAdListener.onAdClicked` (banners inherit it; the class comment saying
+otherwise is stale), iOS `adDidRecordClick`, `bannerViewDidRecordClick`,
+`nativeAdDidRecordClick`.
+
+**Decision.** `AdFlow.onAdClicked` (`void Function(AdClickEvent)`), shaped like
+`onPaidEvent`: assignable at any time and read at click time; each controller
+dispatches through `guardedCallback`, so a sync throw or an async rejection is
+reported and changes nothing. `AdClickEvent` is a value in `core/` (it is not a
+seam type): `slot` (the format: the controllers' `slotName`s, as in
+`AdPaidEvent.slot`), `adUnitId`, `isFullScreen`, and `adSourceName` read from
+the clicked ad's response (a read that throws costs only the source). All six
+formats report; for banner/native only `clicked` does (`opened` still feeds
+the ADR-042 latch, as before). Exported from the main library, the 69th type:
+app code uses it.
+
+**Rejected.**
+- A positional hook like `onAdBlocked(slot, reason)`: a class can gain a field
+  in a minor release, a function signature cannot.
+- An `AdFormat` enum: a new enum case is a breaking change (SKILL §6), and the
+  other surfaces tag with the slot string.
+- Full-screen clicks only (the issue's minimum): banner and native clicks are
+  invalid traffic too, the seam already had them, and one hook for every
+  format is what `onPaidEvent` does.
+- The built-in guard in this release (issue part 2, `AdFlowConfig.clickGuard`).
+  Refusing a show with a *distinct* reason needs a new `AdBlockReason` case,
+  which is breaking, and an app already has every lever: `onAdClicked`, its own
+  check before `show()`, and `ads.appOpen?.stop()` / `start()` for resume ads.
+  Left for the maintainer: 7.0 with its own reason, or now with
+  `frequencyCapped` as the reason.
+
+**Consequences.** Additive: 6.1.0, and 5.6.0 on the 5.x line for the nine
+apps still on `^5.x` (the issue suggested 5.4.0, which is taken). README §6
+describes the guard. Guarded by `test/facade/click_hook_test.dart` (all four
+full-screen formats, banner and native; without the dispatch 9 of its 10
+tests fail), the isolation tests in `error_containment_test.dart` and
+`async_callback_containment_test.dart`, `ad_click_event_test.dart`, and a
+click-count invariant in the interstitial fuzz (without the dispatch, 17 of 24
+seeds fail).

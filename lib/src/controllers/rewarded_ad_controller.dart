@@ -20,6 +20,7 @@ class RewardedAdController extends FullScreenAdControllerBase {
     required super.adUnitId,
     super.retry,
     super.onPaid,
+    super.onClicked,
     super.onBlocked,
     super.now,
   }) : _config = config,
