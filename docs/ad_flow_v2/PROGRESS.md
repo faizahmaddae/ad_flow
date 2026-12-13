@@ -11,7 +11,8 @@
 > 9.3.0) — banner 2 of 2, interstitial 2 of 2 and native 1 of 1 clicks
 > reported; a second independent review found no blocker (README
 > `enableAds()` coordination, `safeUnawaited`, test gaps fixed); the example
-> builds (APK, iOS simulator).
+> builds (APK, iOS simulator). google_mobile_ads `^9.3.0` is the floor
+> (ADR-091; iOS apps may need `pod update`).
 > Review fixes (ADR-088 addendum): typed-`Future` callback isolation,
 > complete guard advice, `AdClickEvent` final + `responseId`, the example's
 > iOS lock for plugin 9.3.0.

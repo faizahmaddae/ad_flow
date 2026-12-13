@@ -640,3 +640,32 @@ This is squarely a regression from **review-fix #5**: before #5, `updateRequestC
 **Addendum (independent review + device check, 2026-12-12).** No blocker in the click path. Repeat clicks verified on iOS (simulator) and Android (emulator, API 37.1, 2026-12-13), Google's test ads, plugin 9.3.0: two clicks on one interstitial and two on one banner each reached `onAdClicked`, one paid event per impression; on Android also one native click, with both the 5.6.0 and the 6.1.0 example. Changed: `AdClickEvent` is a `final class` and gained `responseId`; the guard advice is complete (`stop()` covers resume ads only — a guard also skips `showAtLaunchIfReady()`, or uses `disableAds()`; hook and cooldown belong to one `AdFlow` and are re-applied after every `initialize`); `guardedCallback` used `catchError`, whose handler must return the Future's type, so a callback returning a failing `Future<bool>` raised a second uncaught `ArgumentError` — now `then<void>(…, onError:)`, fail-first tested; more tests (attribution across consecutive ads, native throwing hook, banner async rejection, a click-count invariant in the banner fuzz, which on 5.x also covers the client-side refresh swap — without the dispatch 10 of 24 seeds fail). The example's iOS `Podfile.lock` now matches plugin 9.3.0 (iOS SDK 13.13).
 
 **Addendum (second check before release, 2026-12-13).** Android verified (above). A second independent review found no blocker. Changed: `enableAds()` is decided in one place — the kill-switch example called `enableAds()` whenever its flag was off, which would lift a click guard's `disableAds()` cooldown (and a Remove-Ads purchase) on the next config fetch; the example and the guard advice now check every reason to keep ads off. `safeUnawaited` had the same `catchError` bug (latent: every caller passes a `Future<void>`), now `then<void>(…, onError:)`, fail-first test. Tests: a click after the dismiss or after dispose is not reported (fails if the subscription outlives the ad); the native click carries its response; a `reported` check that could never fail is gone (the old second error was an uncaught zone error, which fails the test by itself).
+
+## ADR-091 — google_mobile_ads `^9.3.0` is the floor (5.6.0, as on `main` for 6.1.0)  ·  accepted (2026-12-13)
+
+**Context.** Plugin 9.3.0 was published 2026-12-09, and ad_flow required
+`^9.2.0`. The plugin CHANGELOG, a diff of the 9.2.0 and 9.3.0 sources, and
+Google's release notes show:
+- iOS SDK 13.11 → 13.13, with nothing breaking;
+- Android's default SDK unchanged at 25.5.0, and Next-Gen 1.5.0 → 1.7.0;
+- UMP unchanged;
+- Dart only adds `AdError.mediationError`, which is set on Next-Gen Android
+  show failures;
+- Gradle now excludes the Next-Gen SDK app-wide in a default build and
+  `play-services-ads(-lite)` in a Next-Gen build, and parses
+  `USE_NEXT_GEN_SDK` as a boolean (in 9.2.0 the string `false` turned
+  Next-Gen on).
+
+**Decision.** Raise the floor to `^9.3.0`. Apps cannot then stay on 9.2.0
+with the 13.11 iOS SDK, and pana's floor check tests what CI builds.
+`mediationError` is not surfaced, because it is null on the default SDK.
+
+**Consequences.**
+- An app whose `ios/Podfile.lock` pins an older SDK runs
+  `pod update Google-Mobile-Ads-SDK google_mobile_ads` (MIGRATION,
+  CHANGELOG).
+- Current `gma_mediation_*` adapters need `^9.1.0` and still resolve
+  (checked 2026-12-13).
+- A Next-Gen build drops `play-services-ads`
+  (doc/MEDIATION_SETUP.md).
+

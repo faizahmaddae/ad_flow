@@ -11,7 +11,7 @@ console setup.)
 [![google_mobile_ads](https://img.shields.io/badge/google__mobile__ads-9.x-green.svg)](https://pub.dev/packages/google_mobile_ads)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Built on `google_mobile_ads ^9.2.0` (Android + iOS). Upgrading from an older
+Built on `google_mobile_ads ^9.3.0` (Android + iOS). Upgrading from an older
 ad_flow? Read [MIGRATION](MIGRATION.md).
 
 **What you get for free:**
@@ -838,7 +838,9 @@ flutter build apk --dart-define=USE_NEXT_GEN_SDK=true
 ```
 
 iOS ignores the flag. It is experimental in Flutter; keep it off in
-production until Google declares Flutter support GA.
+production until Google declares Flutter support GA. Since plugin 9.3.0 that
+build excludes `play-services-ads` from the whole app, so check every
+mediation adapter works with Next-Gen first.
 
 ## 9. Mediation
 

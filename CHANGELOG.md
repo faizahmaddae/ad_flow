@@ -3,7 +3,8 @@
 Ad clicks reach the app, for a guard against invalid clicks (issue #21): the
 6.1.0 hook, back-ported so an app on `^5.x` gets it without the 6.0
 migration. **Additive** — nothing changes for an app that does not set the new
-hook.
+hook. Requires google_mobile_ads `^9.3.0` (see CHANGED; iOS may need
+a `pod update`).
 
 ### ADDED
 
@@ -32,6 +33,16 @@ hook.
   Future.catchError must return a value of the future's type"). Applies to
   every app callback (`onPaidEvent`, `onAdBlocked`, `onConsentChanged`,
   rewards).
+
+### CHANGED
+
+- **google_mobile_ads `^9.3.0` is required** (was `^9.2.0`). It brings the
+  Google Mobile Ads iOS SDK 13.13 (`~> 13.13`: if `pod install` fails, run
+  `pod update Google-Mobile-Ads-SDK google_mobile_ads` in `ios/`) and the
+  Next-Gen Android SDK 1.7.0; Android's default SDK (25.5.0) and UMP are
+  unchanged. Nothing in ad_flow's API changes. In a Next-Gen build the plugin
+  now excludes `play-services-ads` from the whole app — check mediation
+  adapters before using that experimental flag.
 
 ## 5.5.0
 
