@@ -10,9 +10,11 @@
    `ios/Podfile.lock` still pins an older SDK: run
    `cd ios && pod update Google-Mobile-Ads-SDK google_mobile_ads` and commit
    the new lock.
-2. **A medium native template's slot is taller** (Google's template no longer
-   cut off, ADR-089): 350 on Android, 16:9 of the width plus 181 on iOS.
-   `placeholderHeight` still overrides it.
+2. **Native template slots match Google's templates** (no longer cut off or
+   squeezed): **medium** is taller — 350 on Android, 16:9 of the width plus
+   181 on iOS (ADR-089); **small** is a quarter of the width on Android
+   (80 at 320 wide, 100 at 400) and 104.3 on iOS (ADR-090). Keep an iOS
+   small slot at most 400 wide. `placeholderHeight` still overrides both.
 
 # Upgrading 5.x → 6.0.0
 

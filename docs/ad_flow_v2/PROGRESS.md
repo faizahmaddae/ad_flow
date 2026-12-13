@@ -8,9 +8,15 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
 ## Current phase
 
 **Phase 35 — 6.1.0 / 5.6.0: ad clicks reach the app (issue #21,
-2026-12-12)** — implemented, not pushed (ADR-088). 6.1.0 on
-`feat/on-ad-clicked` (from `main` at 6.0.0); the 5.6.0 back-port on
-`feat/on-ad-clicked-5.x` (from tag `v5.5.0`) — every app is still on `^5.x`.
+2026-12-12)** — release-ready (ADR-088…091). 6.1.0 on `release/6.1.0` (from
+`main` at 6.0.0: the click hook, both native template slots, the
+google_mobile_ads `^9.3.0` floor) → PR to `main`; the 5.6.0 back-port on
+`release/5.6.0` (from tag `v5.5.0`: the click hook and the floor) → PR to a
+new `5.x` branch cut at `v5.5.0` — every app is still on `^5.x`. No native
+fix on 5.x: none of the nine apps shows a native ad (grepped 2026-12-13).
+Next: merge both (main needs `--admin`), wait for each merge commit's CI,
+then tag `v6.1.0` / `v5.6.0` (annotated, `ad_flow X.Y.Z`) — `publish.yml`
+publishes.
 
 1. `AdFlow.onAdClicked` + `AdClickEvent` (`slot`, `adUnitId`, `isFullScreen`,
    `responseId`, `adSourceName`): every click the SDK records, all six
@@ -57,10 +63,26 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
    review (no blocker) added: no throw on an unsupported platform (Android
    geometry), tests for each relayout, IntrinsicHeight, dry layout and the
    facade's platform (each neuter-checked), corrected docs. 672 tests.
-   Follow-up: the small template (90) likely has the same bug — Android's is
-   width ÷ 4 tall; measure it the same way (ADR-089).
+   Follow-up: the small template — done, item 8.
 
-8. google_mobile_ads `^9.3.0` is the floor (ADR-091): plugin CHANGELOG,
+8. Small native template no longer cut off (ADR-090; built as 6.1.1 on
+   `fix/native-small-template`, folded into the unreleased 6.1.0 on
+   `release/6.1.0`). Measured with ADR-089's probe: Android's template is a quarter
+   of its width (94.86 dp at 379.43 dp wide, 222.86 at 891.43; the old 90
+   hid the call-to-action button and half the "Ad" badge at 891), iOS's
+   104.33 pt at both 434 and 919 pt wide (90 squeezed it). Small is now
+   `width / 4` on Android and 104.31 on iOS in `reservedHeightFor`.
+   Before/after on a temporary Pixel 9 AVD (portrait, landscape) and a
+   temporary iPhone Duo simulator (folded, open), both deleted afterwards;
+   a tap on INSTALL still opens the store / reaches `onAdClicked`. Evidence
+   (screenshots, uiautomator dumps) is in the side-session notes folder,
+   `small-template/`, outside the repo. 11 new tests, neuter-checked (a
+   fixed 90 fails 13 tests). Google's iOS small template has validator findings
+   of its own that no slot height fixes — its image (a square a quarter of
+   the width) overflows above ~417 pt and is under 120 pt below 480 — so
+   the docs say to keep an iOS small slot at most 400 wide.
+
+9. google_mobile_ads `^9.3.0` is the floor (ADR-091): plugin CHANGELOG,
    9.2.0↔9.3.0 source diff and Google's release notes read; no ad_flow API
    change; iOS SDK `~> 13.13` (apps may need `pod update`); Next-Gen builds
    now exclude `play-services-ads` app-wide. MIGRATION "6.0.x → 6.1.0".
@@ -218,6 +240,16 @@ Done (one commit each, tree green after each):
 && `dart pub publish --dry-run`.
 
 ## Traps hit this phase
+
+- The iPhone Duo simulator has two screens: `xcrun simctl io <udid>
+  screenshot` fails with "Invalid argument" until you pass `--display=1`
+  (folded, the outer screen) or `--display=3` (open); `simctl io <udid>
+  enumerate` lists them. Those are raw 3x pixels — measure there, not in the
+  panel's scaled screenshots. The panel itself needs the user's grant; an
+  unanswered request blocks the device for ten minutes.
+- `adb shell settings put system user_rotation 1` did not survive an app
+  relaunch on the API 37.1 emulator; `adb shell wm user-rotation lock 0|1`
+  does.
 
 - The maintainer's Android emulator has ~700 MB free: the 155 MB debug APK
   fails with `INSTALL_FAILED_INSUFFICIENT_STORAGE`. Use

@@ -401,6 +401,76 @@ platform and an unsupported platform. Neuter-checked: back to a fixed 320,
 15 tests fail; a slot that ignores its width, 4–5; each of the relayouts,
 the intrinsic heights, the dry layout, the facade wiring and the platform
 fallback, its own test (second independent review, 2026-12-13).
+The small template was measured too: ADR-090.
+
+## ADR-090 — The small native template's slot: a quarter of the width on Android, 104.3 on iOS · accepted (2026-12-13)
+
+**Context.** ADR-089 measured the medium template and left the small one's
+90 unchecked. Google's sources disagreed with it: Android's
+`gnt_small_template_view.xml` sizes its content with
+`layout_constraintDimensionRatio="H,4:1"`, and iOS's
+`GADTSmallTemplateView.xib` adds up its own height. Measured with ADR-089's
+probe — a slot 300 tall over magenta next to the default slot over cyan
+(google_mobile_ads 9.3.0, Google's sample units):
+- Android (a temporary Pixel 9 AVD, API 37.1; uiautomator bounds): the
+  template's box is 94.86 dp at 379.43 dp wide and 222.86 dp at 891.43
+  (landscape): a quarter of the width both times. Its `NativeAdView` fills
+  the slot and the box sits at its top. The 90 slot cut 4.9 dp of padding
+  off its bottom at 379 dp; at 891 dp it hid the call-to-action button and
+  half of the "Ad" badge.
+- iOS (a temporary iPhone Duo simulator, iOS 27.2; raw 3x screenshots,
+  `simctl io screenshot --display=1|3`): 313 px, 104.33 pt, at both 434 pt
+  (folded) and 919 pt (open). The template is pinned to the slot's top
+  (bottom ≥, ADR-089): 10 + the text column (a 15 pt bold headline, 18 pt
+  tall, + 5 + the 19 pt Ad-badge row) + 10 + the button (the column ÷ 1.3,
+  required) + 10 = 104.31. The 90 slot squeezed it to 90: a shorter button,
+  tighter margins, its image cut at the top and bottom.
+
+**Decision.** `reservedHeightFor(width)` gives the small template
+`width / 4` on Android (0 under an unbounded width, where the slot is 0
+wide) and 104.31 on iOS at any width. `reservedHeight` (at 320) becomes 80
+on Android and 104.31 on iOS; factory rendering keeps 100. Nothing else
+changes: `_NativeSlot` already sizes the slot from its width (ADR-089).
+Shipped in 6.1.0, with ADR-089 (it was built as 6.1.1, then folded into
+the unreleased 6.1.0).
+
+**Rejected.**
+- Keeping 90 as a floor on Android: below 360 dp the template is shorter
+  than 90 (80 at 320), so a floor only adds blank space under it.
+- Reserving for taller scripts on iOS: a Thai or Hindi headline makes the
+  line taller (about 109 / 113 pt by ADR-089's line heights), so every Latin
+  ad would get up to 9 pt of blank space, and a taller headline is only
+  squeezed by a few points (a slightly shorter button), not cut.
+- Rounding the iOS height up to a whole pixel (104⅓): the Flutter box and
+  the platform view round differently per screen scale; the difference is
+  under one pixel (a 1 px hairline of the slot's background can show under
+  the template).
+- Fixing Google's iOS image overflow (below) with the slot: the template's
+  height does not follow the slot, so no slot height changes it.
+
+**Consequences.** An Android small slot follows its width: shorter than
+before under 360 dp (80 at 320), taller above it (100 at 400, 150 at 600,
+223 at 891). An iOS small slot is 14 pt taller than before. Measured after
+the fix: the whole template shows in both orientations on Android and on
+both Duo screens; a tap on INSTALL opened the Play Store (Android) and
+reached `onAdClicked` (iOS). Google's iOS template has limits of its own
+that no slot height fixes: its image is a square `≤ 0.25 × width`, centred,
+so above about 417 pt wide it is taller than the template and is cut, and
+Google's validator reports "Advertiser assets outside native ad view" (the
+SDK logs "Not all asset views lie inside the native ad view"); below 480 pt
+it is smaller than 120 pt, so a video ad gets the validator's "MediaView is
+too small for video" warning. At 400 wide only that warning remained, so
+the docs say to keep an iOS small slot at most 400 wide. Android's validator
+reported no issues at either width. Before/after screenshots and the
+uiautomator dumps are in the side-session notes folder (outside the repo).
+
+Guarded by `native_ad_controller_test.dart` (the small template per
+platform at the measured widths) and `ad_flow_native_ad_test.dart` (the
+slot at 343 and 600 wide on both platforms, loading and loaded; an Android
+width change without a reload; IntrinsicWidth; IntrinsicHeight; an
+unbounded width; the facade's platform). Neuter-checked: back to a fixed
+90, 13 tests fail; Android ignoring the width, 7; the platforms swapped,
+13; a wrong iOS height, 6.
 
 ## ADR-091 — google_mobile_ads `^9.3.0` is the floor · accepted (2026-12-13)
 

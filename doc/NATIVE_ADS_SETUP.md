@@ -38,13 +38,19 @@ class _MyScreenState extends State<MyScreen> {
 
 `AdFlowNativeAd` reserves its slot up front — the full width it is given, at
 the height Google's template needs for that width — and hosts the loaded ad
-in that same box, so nothing shifts when it arrives. Small: 90. Medium:
-350 on Android at any width; on iOS a 16:9 image of the width plus 181 (361
-at 320 wide, 406 at 400), so a wide iOS slot is tall — give it a narrower
-width (`ConstrainedBox(maxWidth: 400)`) if that is too much. Factory
-rendering: 100. Override with `placeholderHeight`; a shorter slot cuts off
-the bottom of the ad on Android (the call-to-action button first) and, on
-iOS, drops the body's last lines or breaks the template's layout. Give it a bounded width: under an
+in that same box, so nothing shifts when it arrives. Small: a quarter of
+the width on Android (90 at 360 wide, 100 at 400); 104.3 on iOS at any
+width. On iOS keep a small slot at most 400 wide (`ConstrainedBox(maxWidth:
+400)`): Google's template draws its image as a square a quarter of the
+width, which above about 417 pt is taller than the template, so the image is
+cut and Google's validator flags it. Medium: 350 on Android at any width; on
+iOS a 16:9 image of the width plus 181 (361 at 320 wide, 406 at 400), so a
+wide iOS slot is tall — give it a narrower width (`ConstrainedBox(maxWidth:
+400)`) if that is too much. Factory rendering: 100. Override with
+`placeholderHeight`; a shorter slot cuts off the bottom of the ad on Android
+(the call-to-action button first) and, on iOS, squeezes the small template
+(a shorter button, its image cut) or drops the medium one's last body lines
+or breaks its layout. Give it a bounded width: under an
 unbounded one (a `Row` child without `Expanded`, a horizontal list) it lays
 out zero wide. It loads through the consent/config gate like every other
 format, and disposes the controller with the widget when `ownsController` is

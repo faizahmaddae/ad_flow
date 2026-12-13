@@ -2,8 +2,9 @@
 
 Ad clicks reach the app, for a guard against invalid clicks (issue #21).
 The click hook is additive: nothing changes for an app that does not set
-it. One layout change: a medium native template's slot is now as tall as
-Google's template, so the ad is no longer cut off (see FIXED). Requires
+it. One layout change: the small and medium native templates' slots are
+now as tall as Google's templates, so those ads are no longer cut off or
+squeezed (see FIXED). Requires
 google_mobile_ads `^9.3.0` (see CHANGED; iOS may need a `pod update`).
 
 ### ADDED
@@ -47,6 +48,21 @@ google_mobile_ads `^9.3.0` (see CHANGED; iOS may need a `pod update`).
   before, and on iOS it grows with the width (narrow a wide slot with a
   `ConstrainedBox` if needed); `placeholderHeight` still overrides it. `reservedHeight` is now
   the height at 320 wide (350 on Android, 361 on iOS).
+- **The small native template is no longer cut off or squeezed.**
+  `AdFlowNativeAd` gave it a 90-tall slot at any width. Google's Android
+  small template is a 4:1 box, a quarter of its width tall, so a wider slot
+  cut off its bottom: at 891 wide (a phone in landscape, a tablet) the
+  call-to-action button and half of the "Ad" badge were gone. The iOS one is
+  104.3 pt tall at any width, so 90 squeezed it (a shorter button, its image
+  cut). The slot is now `width ÷ 4` on Android and 104.3 on iOS, loading or
+  loaded, and follows a width change without a reload. Measured on an
+  Android emulator and an iOS simulator (ADR-090). An Android small slot is
+  therefore shorter than before below 360 wide (80 at 320) and taller above
+  it (100 at 400); `placeholderHeight` still overrides it. `reservedHeight`
+  (the height at 320 wide) is now 80 on Android and 104.3 on iOS. On iOS,
+  keep a small slot at most 400 wide: Google's template draws its image as a
+  square a quarter of the width, which above about 417 pt is taller than the
+  template, so the image is cut and Google's validator flags it.
 
 ### CHANGED
 

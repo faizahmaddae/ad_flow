@@ -153,28 +153,46 @@ class NativeAdController implements AdController {
   double get reservedHeight => reservedHeightFor(320);
 
   /// The height a slot [width] logical pixels wide needs, before and after
-  /// the ad loads — `AdFlowNativeAd` sizes its slot with it (ADR-089).
+  /// the ad loads — `AdFlowNativeAd` sizes its slot with it (ADR-089,
+  /// ADR-090).
   ///
-  /// Google's medium template is laid out differently per platform:
-  /// - Android: a fixed 350 dp at any width (a 190 dp media view). A shorter
-  ///   slot cuts off its bottom, the call-to-action button first;
-  /// - iOS: from the width — a 16:9 media view, a 120 pt column of headline,
-  ///   button and spacing, and three lines of body text. A slightly shorter
-  ///   slot drops the body's last lines; a much shorter one breaks the
-  ///   template's layout.
+  /// Google's templates are laid out differently per platform:
+  /// - small, Android: a quarter of the width (a 4:1 box: 90 at 360 wide,
+  ///   223 at 891). A shorter slot cuts off its bottom, the call-to-action
+  ///   button first;
+  /// - small, iOS: 104.3 pt at any width. A shorter slot squeezes the
+  ///   template: a shorter button, tighter margins, its image cut;
+  /// - medium, Android: a fixed 350 dp at any width (a 190 dp media view). A
+  ///   shorter slot cuts off its bottom, the call-to-action button first;
+  /// - medium, iOS: from the width — a 16:9 media view, a 120 pt column of
+  ///   headline, button and spacing, and three lines of body text. A slightly
+  ///   shorter slot drops the body's last lines; a much shorter one breaks
+  ///   the template's layout.
   ///
-  /// A taller slot leaves space below the ad. The small template keeps its
-  /// 90 and factory rendering its 100 (ADR-089 measured the medium template
-  /// only).
-  double reservedHeightFor(double width) => switch (_config.templateKind) {
-    NativeTemplateKind.small => 90,
-    NativeTemplateKind.medium => switch (_resolvedPlatform) {
-      AdPlatform.android => _androidMediumHeight,
-      AdPlatform.ios =>
-        (width.isFinite ? width * 9 / 16 : 0) + _iosMediumBelowMedia,
-    },
-    null => 100,
-  };
+  /// A taller slot leaves space below the ad. Factory rendering gets 100:
+  /// the app's own layout decides its real height.
+  double reservedHeightFor(double width) {
+    final finiteWidth = width.isFinite ? width : 0.0;
+    return switch (_config.templateKind) {
+      NativeTemplateKind.small => switch (_resolvedPlatform) {
+        AdPlatform.android => finiteWidth / 4,
+        AdPlatform.ios => _iosSmallHeight,
+      },
+      NativeTemplateKind.medium => switch (_resolvedPlatform) {
+        AdPlatform.android => _androidMediumHeight,
+        AdPlatform.ios => finiteWidth * 9 / 16 + _iosMediumBelowMedia,
+      },
+      null => 100,
+    };
+  }
+
+  // Google's iOS small template (GADTSmallTemplateView.xib) sizes itself and
+  // is pinned to the top of the slot: 10 pt, the text column (a 15 pt bold
+  // headline, 18 pt tall, then 5 pt and the 19 pt Ad badge row), 10 pt, the
+  // button (the column ÷ 1.3) and 10 pt. The width changes only its image, a
+  // square a quarter of the width, centred. Measured: 313 px at 3x (104.33
+  // pt) at 434 and at 919 pt wide.
+  static const double _iosSmallHeight = 10 + 42 + 10 + 42 / 1.3 + 10;
 
   // Google's Android medium template: a NativeAdView fixed at 350 dp tall
   // (gnt_medium_template_view.xml in google_mobile_ads).

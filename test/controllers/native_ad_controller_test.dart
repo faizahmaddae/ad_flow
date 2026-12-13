@@ -91,6 +91,7 @@ void main() {
   test('reservedHeight follows the rendering path', () {
     // The medium template on the default test platform (Android): 350.
     expect(controller().reservedHeight, 350);
+    // The small one there: a quarter of 320.
     expect(
       controller(
         config: const NativeConfig(
@@ -98,7 +99,7 @@ void main() {
           templateKind: NativeTemplateKind.small,
         ),
       ).reservedHeight,
-      90,
+      80,
     );
     expect(
       controller(
@@ -120,6 +121,8 @@ void main() {
       adUnitId: PlatformAdUnitId(android: 'unit-n'),
       factoryId: 'f',
     );
+    // Google's iOS small template: 10 + (18 + 5 + 19) + 10 + 42 / 1.3 + 10.
+    const iosSmall = 10 + 42 + 10 + 42 / 1.3 + 10;
 
     test('Android medium: a fixed 350 at any width — its NativeAdView is '
         '350 dp, so 320 cut off the call-to-action button', () {
@@ -142,29 +145,58 @@ void main() {
 
     test('no platform given: the running one; a platform ad_flow does not '
         'serve gets Android geometry instead of a throw', () {
-      expect(controller().reservedHeightFor(400), 350); // tests run as Android
+      // Tests run as Android.
+      expect(controller().reservedHeightFor(400), 350);
+      expect(controller(config: small).reservedHeightFor(400), 100);
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       try {
         expect(controller().reservedHeightFor(400), 400 * 9 / 16 + 181);
+        expect(controller(config: small).reservedHeightFor(400), iosSmall);
         debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
         expect(controller().reservedHeightFor(400), 350);
         expect(controller().reservedHeight, 350);
+        expect(controller(config: small).reservedHeightFor(400), 100);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
     });
 
-    test('small template and factory rendering do not depend on the width or '
-        'the platform', () {
+    test('Android small: a quarter of the width — its template is a 4:1 box, '
+        'so the old 90 cut off its button on a wide screen', () {
+      final c = controller(config: small, platform: AdPlatform.android);
+      // 379.43 and 891.43: the probe slots measured on device (ADR-090).
+      for (final width in [320.0, 360.0, 379.43, 600.0, 891.43]) {
+        expect(c.reservedHeightFor(width), width / 4, reason: 'width $width');
+      }
+      expect(c.reservedHeightFor(360), 90);
+      expect(c.reservedHeightFor(0), 0);
+      expect(c.reservedHeightFor(double.infinity), 0);
+      expect(c.reservedHeight, 80);
+    });
+
+    test(
+      'iOS small: the same height at any width — the template sizes '
+      'itself from its text and button, a wider slot only moves the icon',
+      () {
+        final c = controller(config: small, platform: AdPlatform.ios);
+        // 434 and 919: the iPhone Duo's two screens, measured (ADR-090).
+        for (final width in [
+          0.0,
+          320.0,
+          400.0,
+          434.0,
+          919.0,
+          double.infinity,
+        ]) {
+          expect(c.reservedHeightFor(width), iosSmall, reason: 'width $width');
+        }
+        expect(c.reservedHeight, iosSmall);
+      },
+    );
+
+    test('factory rendering does not depend on the width or the platform', () {
       for (final platform in AdPlatform.values) {
-        for (final width in [0.0, 320.0, 903.0]) {
-          expect(
-            controller(
-              config: small,
-              platform: platform,
-            ).reservedHeightFor(width),
-            90,
-          );
+        for (final width in [0.0, 320.0, 903.0, double.infinity]) {
           expect(
             controller(
               config: factory,
