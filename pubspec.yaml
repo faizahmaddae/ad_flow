@@ -12,11 +12,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # 9.2.0 is the floor: it is the first release that actually serves Google's
-  # LARGE anchored adaptive banner (the codec dropped the flag before), and it
-  # fixes an iOS crash after the app-state stream is cancelled and UMP form
-  # presentation in scene-based iOS apps (ADR-078).
-  google_mobile_ads: ^9.2.0
+  # 9.3.0 is the floor (ADR-091): iOS SDK ~> 13.13, the Next-Gen define parsed
+  # as a boolean. 9.2.0 (ADR-078) was the first release that serves Google's
+  # LARGE anchored adaptive banner and fixed an iOS crash after the app-state
+  # stream is cancelled and UMP form presentation in scene-based iOS apps.
+  google_mobile_ads: ^9.3.0
   shared_preferences: ^2.5.5
   # iOS App Tracking Transparency, used ONLY for the opt-in client-driven ATT
   # mode (the AttExplainer flow). Android/others degrade to notSupported.

@@ -401,3 +401,43 @@ platform and an unsupported platform. Neuter-checked: back to a fixed 320,
 15 tests fail; a slot that ignores its width, 4–5; each of the relayouts,
 the intrinsic heights, the dry layout, the facade wiring and the platform
 fallback, its own test (second independent review, 2026-12-13).
+
+## ADR-091 — google_mobile_ads `^9.3.0` is the floor · accepted (2026-12-13)
+
+**Context.** google_mobile_ads 9.3.0 was published on 2026-12-09, and ad_flow
+required `^9.2.0`. CI and apps already resolve 9.3.0, because nothing locks
+the plugin. Read from its CHANGELOG, from a diff of the 9.2.0 and 9.3.0
+sources in the pub cache, and from Google's release notes:
+- iOS: the SDK goes from 13.11 to 13.13. 13.12 adds paid-event delegate
+  callbacks and deprecates `paidEventHandler` and `adWillDismiss…`; 13.13
+  adds `creativeSummary` and deprecates the old mediation adapter
+  protocols. Nothing is removed or breaking.
+- Android: the default SDK stays 25.5.0. The Next-Gen SDK goes from 1.5.0
+  to 1.7.0, with fixes for banner load failures, the adaptive banner size
+  and `onAppEvent`.
+- UMP is unchanged.
+- Dart: `AdError` gains `mediationError`, set only on Next-Gen show
+  failures on Android.
+- Gradle: a legacy build excludes the Next-Gen SDK from the whole app, and
+  a Next-Gen build excludes `play-services-ads(-lite)`. The
+  `USE_NEXT_GEN_SDK` define is now parsed as a boolean; in 9.2.0, `false`
+  turned Next-Gen on.
+
+ad_flow uses no new API. Its seam compiles and its 600+ tests pass on 9.3.0.
+The example's `Podfile.lock` already moved to 13.13 for the 6.1.0 release
+(ADR-088 addendum).
+
+**Decision.** Raise the floor to `^9.3.0` in 6.1.0, and in 5.6.0 on the 5.x
+line. Every app then gets the iOS SDK fixes and the define fix, and pana's
+floor check tests the version CI actually builds. `mediationError` is not
+surfaced: ad_flow targets the default SDK, where it is always null.
+
+**Rejected.** Keeping `^9.2.0`. It costs nothing at resolve time, but it
+lets an app's lockfile stay on 9.2.0 with the 13.11 iOS SDK, a combination
+CI no longer builds.
+
+**Consequences.** An app whose `ios/Podfile.lock` pins an older SDK runs
+`pod update Google-Mobile-Ads-SDK google_mobile_ads` (MIGRATION, CHANGELOG).
+Current `gma_mediation_*` adapters need `^9.1.0`, so they still resolve
+(checked 2026-12-13). A Next-Gen build drops `play-services-ads`, which
+mediation adapters need (doc/MEDIATION_SETUP.md).

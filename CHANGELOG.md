@@ -3,7 +3,8 @@
 Ad clicks reach the app, for a guard against invalid clicks (issue #21).
 The click hook is additive: nothing changes for an app that does not set
 it. One layout change: a medium native template's slot is now as tall as
-Google's template, so the ad is no longer cut off (see FIXED).
+Google's template, so the ad is no longer cut off (see FIXED). Requires
+google_mobile_ads `^9.3.0` (see CHANGED; iOS may need a `pod update`).
 
 ### ADDED
 
@@ -46,6 +47,16 @@ Google's template, so the ad is no longer cut off (see FIXED).
   before, and on iOS it grows with the width (narrow a wide slot with a
   `ConstrainedBox` if needed); `placeholderHeight` still overrides it. `reservedHeight` is now
   the height at 320 wide (350 on Android, 361 on iOS).
+
+### CHANGED
+
+- **google_mobile_ads `^9.3.0` is required** (was `^9.2.0`). It brings the
+  Google Mobile Ads iOS SDK 13.13 (`~> 13.13`: if `pod install` fails, run
+  `pod update Google-Mobile-Ads-SDK google_mobile_ads` in `ios/`) and the
+  Next-Gen Android SDK 1.7.0; Android's default SDK (25.5.0) and UMP are
+  unchanged. Nothing in ad_flow's API changes. In a Next-Gen build the plugin
+  now excludes `play-services-ads` from the whole app — check mediation
+  adapters before using that experimental flag.
 
 ## 6.0.0
 

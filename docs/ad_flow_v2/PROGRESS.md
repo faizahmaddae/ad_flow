@@ -60,6 +60,11 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
    Follow-up: the small template (90) likely has the same bug — Android's is
    width ÷ 4 tall; measure it the same way (ADR-089).
 
+8. google_mobile_ads `^9.3.0` is the floor (ADR-091): plugin CHANGELOG,
+   9.2.0↔9.3.0 source diff and Google's release notes read; no ad_flow API
+   change; iOS SDK `~> 13.13` (apps may need `pod update`); Next-Gen builds
+   now exclude `play-services-ads` app-wide. MIGRATION "6.0.x → 6.1.0".
+
 Not done — issue part 2, the built-in `clickGuard`: a refusal with its own
 reason needs a new `AdBlockReason` case, which is breaking (ADR-088
 Rejected). The maintainer decides: 7.0, or now with `frequencyCapped`.

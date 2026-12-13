@@ -10,7 +10,7 @@ placements, content and console setup still decide final compliance.)
 [![google_mobile_ads](https://img.shields.io/badge/google__mobile__ads-9.x-green.svg)](https://pub.dev/packages/google_mobile_ads)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Built on `google_mobile_ads ^9.2.0` (Android + iOS). Upgrading? Read
+Built on `google_mobile_ads ^9.3.0` (Android + iOS). Upgrading? Read
 [MIGRATION](MIGRATION.md).
 
 - **Consent first.** No ad request before the UMP gate opens and the request
@@ -395,6 +395,8 @@ calls are yours to wire: see [doc/MEDIATION_SETUP.md](doc/MEDIATION_SETUP.md).
 
 Next-Gen SDK (Android, experimental in the plugin): build with
 `--dart-define=USE_NEXT_GEN_SDK=true`; ad_flow's API is the same either way.
+Since plugin 9.3.0 that build excludes `play-services-ads` from the whole
+app, so check every mediation adapter works with Next-Gen first.
 
 ## 9. Policy checklist
 
