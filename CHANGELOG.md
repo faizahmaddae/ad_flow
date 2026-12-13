@@ -1,9 +1,9 @@
 ## 6.1.0
 
 Ad clicks reach the app, for a guard against invalid clicks (issue #21).
-Additive: nothing changes for an app that does not set the new hook. One
-layout fix: a medium native template's slot is now as tall as Google's
-template, so the ad is no longer cut off (see FIXED).
+The click hook is additive: nothing changes for an app that does not set
+it. One layout change: a medium native template's slot is now as tall as
+Google's template, so the ad is no longer cut off (see FIXED).
 
 ### ADDED
 
@@ -43,7 +43,8 @@ template, so the ad is no longer cut off (see FIXED).
   on Android and `width × 9/16 + 181` on iOS (361 at 320 wide), loading or
   loaded, and follows a width change without a reload. Measured on an Android
   emulator and an iOS simulator. A medium slot is therefore taller than
-  before; `placeholderHeight` still overrides it. `reservedHeight` is now
+  before, and on iOS it grows with the width (narrow a wide slot with a
+  `ConstrainedBox` if needed); `placeholderHeight` still overrides it. `reservedHeight` is now
   the height at 320 wide (350 on Android, 361 on iOS).
 
 ## 6.0.0

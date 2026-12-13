@@ -40,9 +40,11 @@ class _MyScreenState extends State<MyScreen> {
 the height Google's template needs for that width — and hosts the loaded ad
 in that same box, so nothing shifts when it arrives. Small: 90. Medium:
 350 on Android at any width; on iOS a 16:9 image of the width plus 181 (361
-at 320 wide, 406 at 400). Factory rendering: 100. Override with
-`placeholderHeight`; a shorter slot cuts off the bottom of the ad, the
-call-to-action button first. Give it a bounded width: under an
+at 320 wide, 406 at 400), so a wide iOS slot is tall — give it a narrower
+width (`ConstrainedBox(maxWidth: 400)`) if that is too much. Factory
+rendering: 100. Override with `placeholderHeight`; a shorter slot cuts off
+the bottom of the ad on Android (the call-to-action button first) and, on
+iOS, drops the body's last lines or breaks the template's layout. Give it a bounded width: under an
 unbounded one (a `Row` child without `Expanded`, a horizontal list) it lays
 out zero wide. It loads through the consent/config gate like every other
 format, and disposes the controller with the widget when `ownsController` is

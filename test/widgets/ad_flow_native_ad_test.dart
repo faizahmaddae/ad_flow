@@ -12,6 +12,7 @@ import 'package:ad_flow/src/policy/key_value_store.dart';
 import 'package:ad_flow/src/seam/ad_sdk_types.dart';
 import 'package:ad_flow/src/seam/fake_ad_sdk.dart';
 import 'package:ad_flow/src/widgets/ad_flow_native_ad.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -452,6 +453,130 @@ void main() {
       expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(0, 181));
 
       await tester.pumpWidget(host(const SizedBox()));
+    });
+
+    testWidgets('the slot relayouts when its controller is swapped', (
+      tester,
+    ) async {
+      sdk.loadHold = Completer<void>(); // both stay loading
+      final android = controller(platform: AdPlatform.android);
+      final iosController = controller(platform: AdPlatform.ios);
+      addTearDown(android.dispose);
+      addTearDown(iosController.dispose);
+      await tester.pumpWidget(
+        centered(400, AdFlowNativeAd(controller: android)),
+      );
+      await tester.pump();
+      expect(tester.getSize(find.byType(AdFlowNativeAd)).height, 350);
+
+      await tester.pumpWidget(
+        centered(400, AdFlowNativeAd(controller: iosController)),
+      );
+      await tester.pump();
+      expect(tester.getSize(find.byType(AdFlowNativeAd)).height, ios(400));
+
+      sdk.loadHold!.complete();
+      sdk.loadHold = null;
+      await tester.pumpWidget(host(const SizedBox()));
+    });
+
+    testWidgets('the slot relayouts when placeholderHeight changes', (
+      tester,
+    ) async {
+      sdk.loadHold = Completer<void>();
+      final c = controller(platform: AdPlatform.ios);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        centered(400, AdFlowNativeAd(controller: c, placeholderHeight: 300)),
+      );
+      await tester.pump();
+      await tester.pumpWidget(
+        centered(400, AdFlowNativeAd(controller: c, placeholderHeight: 200)),
+      );
+      await tester.pump();
+      expect(tester.getSize(find.byType(AdFlowNativeAd)).height, 200);
+
+      sdk.loadHold!.complete();
+      sdk.loadHold = null;
+      await tester.pumpWidget(host(const SizedBox()));
+    });
+
+    testWidgets('IntrinsicHeight (a Row stretched to its tallest child) asks '
+        'the slot for its height at its width', (tester) async {
+      final c = controller(platform: AdPlatform.ios);
+      await tester.pumpWidget(
+        centered(
+          420,
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: AdFlowNativeAd(controller: c, ownsController: true),
+                ),
+                const SizedBox(width: 20),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), Size(400, ios(400)));
+
+      await tester.pumpWidget(host(const SizedBox()));
+    });
+
+    testWidgets('dry layout gives the size layout gives', (tester) async {
+      final c = controller(platform: AdPlatform.ios);
+      await tester.pumpWidget(
+        centered(400, AdFlowNativeAd(controller: c, ownsController: true)),
+      );
+      await tester.pump();
+      final box = tester.renderObject<RenderBox>(find.byType(AdFlowNativeAd));
+      expect(
+        box.getDryLayout(const BoxConstraints(maxWidth: 400)),
+        Size(400, ios(400)),
+      );
+
+      await tester.pumpWidget(host(const SizedBox()));
+    });
+
+    testWidgets('AdFlow passes its platform to the slot', (tester) async {
+      final ads = await AdFlow.initialize(
+        const AdFlowConfig(
+          testMode: false,
+          nativeAd: NativeConfig(
+            adUnitId: PlatformAdUnitId(android: 'unit-n', ios: 'unit-i'),
+            templateKind: NativeTemplateKind.medium,
+          ),
+        ),
+        sdk: sdk,
+        store: InMemoryKeyValueStore(),
+        platform: AdPlatform.ios,
+      );
+      addTearDown(ads.dispose);
+      await ads.whenReady;
+      await tester.pumpWidget(centered(400, AdFlowNativeAd(adFlow: ads)));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), Size(400, ios(400)));
+
+      await tester.pumpWidget(host(const SizedBox()));
+    });
+
+    testWidgets('on a platform ad_flow does not serve, the slot still lays '
+        'out (Android geometry) instead of throwing', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final c = controller(); // no platform: resolved from the target
+      await tester.pumpWidget(
+        centered(400, AdFlowNativeAd(controller: c, ownsController: true)),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(400, 350));
+
+      await tester.pumpWidget(host(const SizedBox()));
+      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('placeholderHeight still wins, at any width', (tester) async {

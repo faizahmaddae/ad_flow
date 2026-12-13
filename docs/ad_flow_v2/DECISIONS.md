@@ -345,41 +345,59 @@ at 350 dp: a 190 dp media view, a 60 dp headline row, the body and a
 35–50 dp button. A 320 slot clipped its bottom 30 dp. The iOS template
 (`GADTMediumTemplateView.xib`) sizes itself and is pinned to the top of the
 slot: a 16:9 media view of the full width, then a 51 pt headline row, the
-body or star-rating label, a 39 pt button and four 10 pt gaps. A shorter
-slot over-constrains it: at 903 pt wide the button covered the headline
-row. Google's native validator reported no issue either way. Measured with
+body or star-rating label, a 39 pt button and three 10 pt gaps. A slot a
+little short drops the body's last lines (the label gives way first:
+compression resistance 750); below `width × 9/16 + 140.33` required
+constraints break: at 903 pt wide in the 320 slot the button covered the
+headline row. Google's native validator reported no issue either way. Measured with
 a 640-tall probe slot: Android 350.1 dp at 379 dp wide; iOS 384.5 pt at
 434 pt wide with a one-line label (434 × 9/16 + 120 + 20.3).
 
 **Decision.** `NativeAdController.reservedHeightFor(width)`. Medium is 350
 on Android and `width × 9/16 + 181` on iOS. The 181 is the 120 pt column
-plus three 17 pt lines of body: an AdMob body is at most 90 characters,
-three lines at phone widths. Small stays 90 and factory rendering 100.
+(51 + three 10 pt gaps + 39) plus three lines of 17 pt body text, 20.33 pt
+each: an AdMob body is at most 90 characters, three lines at phone widths. Small stays 90 and factory rendering 100.
 `reservedHeight` is `reservedHeightFor(320)`. `AdFlowNativeAd` sizes its
 slot with it through a small render object (`_NativeSlot`). The slot keeps
 ADR-074's rules: the full width it is given, the same box loading or
-loaded, and the least width under an unbounded one. It also reports its
-intrinsic height for a width, which an AlertDialog's IntrinsicWidth needs.
-The platform comes from the facade (`AdFlow.initialize(platform:)`),
-defaulting to the running one.
+loaded, and the least width under an unbounded one; IntrinsicWidth (an
+AlertDialog) still works. It also reports its intrinsic height for a width
+(IntrinsicHeight, a stretched Row) and its dry layout. The platform comes
+from the facade (`AdFlow.initialize(platform:)`), defaulting to the running
+one; a platform ad_flow does not serve gets Android's geometry, never a
+throw during layout.
 
 **Rejected.**
 - A LayoutBuilder: it throws under IntrinsicWidth (ADR-074).
 - One constant per platform: iOS needs the width.
 - Capping the width at 400 like Google's Flutter sample: it changes every
   wide layout and still needs a width-dependent height below the cap.
-- Reserving one or two body lines on iOS: a longer body over-constrains the
-  template, and which constraint UIKit breaks is not ours to choose.
+- Reserving one or two body lines on iOS: the template would not break (the
+  body label gives way first), but a long body would lose its last lines in
+  most phone slots. 181 shows the longest AdMob body in full at phone widths
+  for at most 41 pt of blank space under a short one.
 
 **Consequences.** A medium slot is taller than before: 350 on Android, and
-361–406 on iOS phones (320–400 wide), more on tablets. On iOS an ad with a
-star rating or a short body leaves up to 41 pt below its button. Apps that
-set `placeholderHeight` keep their height. Clicks still reach the ad
-through the new box (checked on both platforms).
+361–406 on iOS phones (320–400 wide). On iOS it grows with the width — about
+660 on a landscape iPhone, about 955 on a 13" iPad — because the template
+does; an app that wants it smaller gives the slot a narrower width
+(`ConstrainedBox(maxWidth: 400)`). On iOS an ad with a star rating or a
+short body leaves up to 41 pt below its button, and a body longer than
+three lines (four in a 250 pt dialog; taller scripts such as Thai or Hindi)
+loses its last lines — cosmetic, not broken. Apps that set
+`placeholderHeight` keep their height. Clicks still reach the ad through
+the new box (checked on both platforms). Not re-measured: the small
+template (90). Google's Android small template is width ÷ 4 tall
+(`layout_constraintDimensionRatio="H,4:1"`), 90 only at 360 dp, and the
+iOS one adds up to about 101 pt, so it likely has the same bug above
+360 dp — a follow-up, measured the same way.
 
 Guarded by `native_ad_controller_test.dart` (heights per kind and platform)
 and `ad_flow_native_ad_test.dart`. The widget tests cover the slot at 343
 and 600 wide on both platforms, loading and loaded, plus a width change
-without a reload, IntrinsicWidth and an unbounded width. Neuter-checked:
-back to a fixed 320, 15 tests fail; with a slot that ignores its width, 4
-fail.
+without a reload, IntrinsicWidth, IntrinsicHeight, dry layout, an unbounded
+width, a controller swap, a `placeholderHeight` change, the facade's
+platform and an unsupported platform. Neuter-checked: back to a fixed 320,
+15 tests fail; a slot that ignores its width, 4–5; each of the relayouts,
+the intrinsic heights, the dry layout, the facade wiring and the platform
+fallback, its own test (second independent review, 2026-12-13).

@@ -273,7 +273,8 @@ class _RenderNativeSlot extends RenderProxyBox {
 
   // Widths stay the child's, as for the SizedBox this replaced: a platform
   // view reports none, so under IntrinsicWidth the slot takes the width the
-  // rest of the content asks for. Heights follow the width.
+  // rest of the content asks for. Heights follow the width (IntrinsicHeight,
+  // a Row stretched to its tallest child).
   @override
   double computeMinIntrinsicHeight(double width) => _heightFor(width);
 

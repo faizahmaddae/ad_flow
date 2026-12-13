@@ -553,10 +553,11 @@ class BannerLoadSpec {
 
 /// Built-in native ad template types (Dart-only rendering).
 enum NativeTemplateKind {
-  /// Small template (minimum ~320x90).
+  /// Small template (about 320x90).
   small,
 
-  /// Medium template (minimum ~320x320).
+  /// Medium template: 350 tall on Android at any width; on iOS a 16:9 image
+  /// of the width plus 181 (ADR-089).
   medium,
 }
 

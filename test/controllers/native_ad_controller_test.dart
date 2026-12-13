@@ -12,6 +12,7 @@ import 'package:ad_flow/src/policy/retry_policy.dart';
 import 'package:ad_flow/src/seam/ad_sdk_types.dart';
 import 'package:ad_flow/src/seam/fake_ad_sdk.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -137,6 +138,20 @@ void main() {
       expect(c.reservedHeightFor(0), 181);
       expect(c.reservedHeightFor(double.infinity), 181);
       expect(c.reservedHeight, c.reservedHeightFor(320));
+    });
+
+    test('no platform given: the running one; a platform ad_flow does not '
+        'serve gets Android geometry instead of a throw', () {
+      expect(controller().reservedHeightFor(400), 350); // tests run as Android
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        expect(controller().reservedHeightFor(400), 400 * 9 / 16 + 181);
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        expect(controller().reservedHeightFor(400), 350);
+        expect(controller().reservedHeight, 350);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     test('small template and factory rendering do not depend on the width or '

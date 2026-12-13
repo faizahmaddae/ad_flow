@@ -53,8 +53,12 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
    `NativeAdController.reservedHeightFor(width)` + `platform:`;
    `AdFlowNativeAd` sizes through a `_NativeSlot` render object (ADR-074's
    rules kept). Before/after checked on an Android emulator and the iPhone
-   Duo simulator, folded and open; clicks still land. 665 tests; neuter:
-   fixed 320 → 15 fail, width ignored → 4 fail.
+   Duo simulator, folded and open; clicks still land. A second independent
+   review (no blocker) added: no throw on an unsupported platform (Android
+   geometry), tests for each relayout, IntrinsicHeight, dry layout and the
+   facade's platform (each neuter-checked), corrected docs. 672 tests.
+   Follow-up: the small template (90) likely has the same bug — Android's is
+   width ÷ 4 tall; measure it the same way (ADR-089).
 
 Not done — issue part 2, the built-in `clickGuard`: a refusal with its own
 reason needs a new `AdBlockReason` case, which is breaking (ADR-088
@@ -205,7 +209,7 @@ Done (one commit each, tree green after each):
 ## How to verify
 
 `dart format --output=none --set-exit-if-changed .` && `flutter analyze` &&
-`flutter test` (≈665 tests) && `cd example && flutter analyze && flutter test`
+`flutter test` (≈672 tests) && `cd example && flutter analyze && flutter test`
 && `dart pub publish --dry-run`.
 
 ## Traps hit this phase

@@ -156,14 +156,16 @@ class NativeAdController implements AdController {
   /// the ad loads — `AdFlowNativeAd` sizes its slot with it (ADR-089).
   ///
   /// Google's medium template is laid out differently per platform:
-  /// - Android: a fixed 350 dp at any width (a 190 dp media view);
+  /// - Android: a fixed 350 dp at any width (a 190 dp media view). A shorter
+  ///   slot cuts off its bottom, the call-to-action button first;
   /// - iOS: from the width — a 16:9 media view, a 120 pt column of headline,
-  ///   button and spacing, and three lines of body text.
+  ///   button and spacing, and three lines of body text. A slightly shorter
+  ///   slot drops the body's last lines; a much shorter one breaks the
+  ///   template's layout.
   ///
-  /// The small template takes 90 and factory rendering reserves 100, at any
-  /// width. A shorter slot cuts off the bottom of the ad (the medium
-  /// template's call-to-action button first); a taller one leaves space below
-  /// it.
+  /// A taller slot leaves space below the ad. The small template keeps its
+  /// 90 and factory rendering its 100 (ADR-089 measured the medium template
+  /// only).
   double reservedHeightFor(double width) => switch (_config.templateKind) {
     NativeTemplateKind.small => 90,
     NativeTemplateKind.medium => switch (_resolvedPlatform) {
@@ -179,12 +181,18 @@ class NativeAdController implements AdController {
   static const double _androidMediumHeight = 350;
 
   // Google's iOS medium template below its 16:9 media view
-  // (GADTMediumTemplateView.xib): headline row 51, button 39, four 10 pt
-  // gaps, and three 17 pt lines of body text (an AdMob body is at most 90
-  // characters: three lines at the widths phones give it).
+  // (GADTMediumTemplateView.xib): headline row 51, three 10 pt gaps, button
+  // 39, and three lines of 17 pt body text, 20.33 pt each (an AdMob body is
+  // at most 90 characters: three lines at the widths phones give it).
   static const double _iosMediumBelowMedia = 181;
 
-  late final AdPlatform _resolvedPlatform = _platform ?? currentAdPlatform();
+  // A height guess never throws: a platform ad_flow does not serve (a
+  // desktop target, a test override) gets Android's geometry.
+  late final AdPlatform _resolvedPlatform =
+      _platform ??
+      (defaultTargetPlatform == TargetPlatform.iOS
+          ? AdPlatform.ios
+          : AdPlatform.android);
 
   /// Whether the loaded native ad has outlived [NativeConfig.maxAdAge].
   ///
