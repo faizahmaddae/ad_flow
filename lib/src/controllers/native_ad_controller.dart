@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../config/ad_flow_config.dart';
+import '../config/ad_platform.dart';
 import '../core/ad_block_reason.dart';
 import '../core/ad_click_event.dart';
 import '../core/ad_controller.dart';
@@ -29,6 +30,8 @@ class NativeAdController implements AdController {
   /// [coordinator] — when given, a click/open on this native ad is reported to
   /// it, so the app-open manager does not stack an app-open ad on the foreground
   /// event that follows (ADR-042). `AdFlow.native()` passes it for you.
+  /// [platform] picks the template geometry for [reservedHeightFor]; it
+  /// defaults to the running platform.
   NativeAdController({
     required AdSdk sdk,
     required AdGate gate,
@@ -41,6 +44,7 @@ class NativeAdController implements AdController {
     void Function(String slotName, AdBlockReason reason)? onBlocked,
     void Function()? onDisposed,
     DateTime Function()? now,
+    AdPlatform? platform,
   }) : _sdk = sdk,
        _gate = gate,
        _config = config,
@@ -51,7 +55,8 @@ class NativeAdController implements AdController {
        _onClicked = onClicked,
        _onBlocked = onBlocked,
        _onDisposed = onDisposed,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _platform = platform;
 
   /// The gate/cap slot name for native ads.
   static const slotName = 'native';
@@ -66,6 +71,7 @@ class NativeAdController implements AdController {
   final void Function(AdClickEvent event)? _onClicked;
   final void Function(String slotName, AdBlockReason reason)? _onBlocked;
   final DateTime Function() _now;
+  final AdPlatform? _platform;
   DateTime? _loadedAt;
 
   /// Notified exactly once, when [dispose] runs — lets the minting `AdFlow`
@@ -142,13 +148,43 @@ class NativeAdController implements AdController {
   /// when nothing is loaded / the SDK reported nothing.
   AdResponseSummary? get response => _handle?.response;
 
-  /// Height to reserve before the ad loads: the template minimums
-  /// (small ≈ 90, medium ≈ 320), or 100 for factory rendering.
-  double get reservedHeight => switch (_config.templateKind) {
+  /// The slot's height at the narrowest width Google recommends for a
+  /// template (320): [reservedHeightFor] `(320)`.
+  double get reservedHeight => reservedHeightFor(320);
+
+  /// The height a slot [width] logical pixels wide needs, before and after
+  /// the ad loads — `AdFlowNativeAd` sizes its slot with it (ADR-089).
+  ///
+  /// Google's medium template is laid out differently per platform:
+  /// - Android: a fixed 350 dp at any width (a 190 dp media view);
+  /// - iOS: from the width — a 16:9 media view, a 120 pt column of headline,
+  ///   button and spacing, and three lines of body text.
+  ///
+  /// The small template takes 90 and factory rendering reserves 100, at any
+  /// width. A shorter slot cuts off the bottom of the ad (the medium
+  /// template's call-to-action button first); a taller one leaves space below
+  /// it.
+  double reservedHeightFor(double width) => switch (_config.templateKind) {
     NativeTemplateKind.small => 90,
-    NativeTemplateKind.medium => 320,
+    NativeTemplateKind.medium => switch (_resolvedPlatform) {
+      AdPlatform.android => _androidMediumHeight,
+      AdPlatform.ios =>
+        (width.isFinite ? width * 9 / 16 : 0) + _iosMediumBelowMedia,
+    },
     null => 100,
   };
+
+  // Google's Android medium template: a NativeAdView fixed at 350 dp tall
+  // (gnt_medium_template_view.xml in google_mobile_ads).
+  static const double _androidMediumHeight = 350;
+
+  // Google's iOS medium template below its 16:9 media view
+  // (GADTMediumTemplateView.xib): headline row 51, button 39, four 10 pt
+  // gaps, and three 17 pt lines of body text (an AdMob body is at most 90
+  // characters: three lines at the widths phones give it).
+  static const double _iosMediumBelowMedia = 181;
+
+  late final AdPlatform _resolvedPlatform = _platform ?? currentAdPlatform();
 
   /// Whether the loaded native ad has outlived [NativeConfig.maxAdAge].
   ///

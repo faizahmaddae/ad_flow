@@ -244,8 +244,10 @@ AdFlowNativeAd(adFlow: ads)
 
 `NativeConfig(templateKind: NativeTemplateKind.small | .medium)` needs no
 native code; `factoryId:` uses a platform `NativeAdFactory` —
-[doc/NATIVE_ADS_SETUP.md](doc/NATIVE_ADS_SETUP.md). Native ads expire after
-55 minutes and reload. A card you wrap around the ad stays visible after
+[doc/NATIVE_ADS_SETUP.md](doc/NATIVE_ADS_SETUP.md). The slot takes the full
+width it is given and the height Google's template needs at that width
+(medium: 350 on Android, 16:9 of the width plus 181 on iOS). Native ads
+expire after 55 minutes and reload. A card you wrap around the ad stays visible after
 Remove-Ads unless you hide it with `ads.adsEnabled`.
 
 ### App open

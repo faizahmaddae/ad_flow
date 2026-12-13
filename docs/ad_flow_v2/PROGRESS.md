@@ -45,6 +45,17 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
    examples build (APK, iOS simulator); CI's Flutter 3.50.3 / Dart 3.14.3
    are hotfixes with no analyzer or formatter change.
 
+7. Medium native template no longer cut off (ADR-089, branch
+   `fix/native-medium-cta` on top of `feat/on-ad-clicked`): the slot is 350
+   on Android (Google's template is 350 dp at any width; 320 cut its button
+   to ~10 dp) and `width × 9/16 + 181` on iOS (a 16:9 media view of the
+   width; a 320 slot broke the layout on wide screens).
+   `NativeAdController.reservedHeightFor(width)` + `platform:`;
+   `AdFlowNativeAd` sizes through a `_NativeSlot` render object (ADR-074's
+   rules kept). Before/after checked on an Android emulator and the iPhone
+   Duo simulator, folded and open; clicks still land. 665 tests; neuter:
+   fixed 320 → 15 fail, width ignored → 4 fail.
+
 Not done — issue part 2, the built-in `clickGuard`: a refusal with its own
 reason needs a new `AdBlockReason` case, which is breaking (ADR-088
 Rejected). The maintainer decides: 7.0, or now with `frequencyCapped`.
@@ -194,7 +205,7 @@ Done (one commit each, tree green after each):
 ## How to verify
 
 `dart format --output=none --set-exit-if-changed .` && `flutter analyze` &&
-`flutter test` (≈650 tests) && `cd example && flutter analyze && flutter test`
+`flutter test` (≈665 tests) && `cd example && flutter analyze && flutter test`
 && `dart pub publish --dry-run`.
 
 ## Traps hit this phase

@@ -1020,6 +1020,7 @@ class AdFlow {
       onClicked: _dispatchClicked,
       onBlocked: _dispatchBlocked,
       onDisposed: () => _mintedViewControllers.remove(controller),
+      platform: _platform,
     );
     _mintedViewControllers.add(controller);
     return controller;

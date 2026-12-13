@@ -30,17 +30,19 @@ void main() {
     sdk.dispose();
   });
 
-  NativeAdController controller({NativeConfig? config}) => NativeAdController(
-    sdk: sdk,
-    gate: AdGate(canRequestAds: sdk.canRequestAds, isEnabled: () => true),
-    config:
-        config ??
-        const NativeConfig(
-          adUnitId: PlatformAdUnitId(android: 'unit-n'),
-          templateKind: NativeTemplateKind.medium,
-        ),
-    adUnitId: 'unit-n',
-  );
+  NativeAdController controller({NativeConfig? config, AdPlatform? platform}) =>
+      NativeAdController(
+        sdk: sdk,
+        gate: AdGate(canRequestAds: sdk.canRequestAds, isEnabled: () => true),
+        config:
+            config ??
+            const NativeConfig(
+              adUnitId: PlatformAdUnitId(android: 'unit-n'),
+              templateKind: NativeTemplateKind.medium,
+            ),
+        adUnitId: 'unit-n',
+        platform: platform,
+      );
 
   Widget host(Widget child) => Directionality(
     textDirection: TextDirection.ltr,
@@ -55,7 +57,7 @@ void main() {
       host(AdFlowNativeAd(controller: c, ownsController: true)),
     );
 
-    expect(tester.getSize(find.byType(AdFlowNativeAd)).height, 320);
+    expect(tester.getSize(find.byType(AdFlowNativeAd)).height, 350);
 
     await tester.pumpAndSettle();
     // The fake native handle renders a SizedBox child once loaded.
@@ -158,7 +160,7 @@ void main() {
     await tester.pumpWidget(host(AdFlowNativeAd(adFlow: ads)));
     await tester.pumpAndSettle();
     expect(sdk.natives, hasLength(1));
-    expect(tester.getSize(find.byType(AdFlowNativeAd)).height, 320);
+    expect(tester.getSize(find.byType(AdFlowNativeAd)).height, 350);
     final firstHandle = sdk.natives.single;
 
     // Synchronous collapse via the adsEnabled notifier (one frame) — width
@@ -180,7 +182,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sdk.natives, hasLength(2));
     expect(sdk.natives.last.disposed, isFalse);
-    expect(tester.getSize(find.byType(AdFlowNativeAd)).height, 320);
+    expect(tester.getSize(find.byType(AdFlowNativeAd)).height, 350);
 
     await tester.pumpWidget(host(const SizedBox()));
   });
@@ -233,7 +235,7 @@ void main() {
     testWidgets('a padded card in a Center has its full width from the first '
         'frame, not just its padding', (tester) async {
       sdk.loadHold = Completer<void>();
-      final c = controller(); // medium template: 320 reserved
+      final c = controller(); // medium template on Android: 350
       const card = Key('card');
       await tester.pumpWidget(
         Directionality(
@@ -253,13 +255,13 @@ void main() {
       await tester.pump();
       expect(c.state.value, isA<AdLoading>());
       final before = tester.getRect(find.byKey(card));
-      expect(before.size, const Size(416, 336));
-      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(400, 320));
+      expect(before.size, const Size(416, 366));
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(400, 350));
 
       await completeLoad(tester);
       expect(c.state.value, isA<AdLoaded>());
       expect(tester.getRect(find.byKey(card)), before);
-      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(400, 320));
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(400, 350));
 
       await tester.pumpWidget(host(const SizedBox()));
     });
@@ -277,12 +279,12 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(c.state.value, isA<AdLoading>());
-      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(0, 320));
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(0, 350));
 
       await completeLoad(tester);
       expect(tester.takeException(), isNull);
       expect(c.state.value, isA<AdLoaded>());
-      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(0, 320));
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(0, 350));
 
       await tester.pumpWidget(host(const SizedBox()));
     });
@@ -310,12 +312,162 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       final before = tester.getRect(find.byType(AdFlowNativeAd));
-      expect(before.size, const Size(360, 320));
+      expect(before.size, const Size(360, 350));
 
       await completeLoad(tester);
       expect(tester.takeException(), isNull);
       expect(c.state.value, isA<AdLoaded>());
       expect(tester.getRect(find.byType(AdFlowNativeAd)), before);
+
+      await tester.pumpWidget(host(const SizedBox()));
+    });
+  });
+
+  group("the medium slot is as tall as Google's template at its width "
+      '(ADR-089)', () {
+    // The fake handle renders a fixed box, not Google's template, so these
+    // pin the SLOT, which the widget sizes itself in every state. Measured on
+    // device (2026-12-13): Android's template is 350 dp at any width (320 cut
+    // off its call-to-action button); iOS's is a 16:9 media view of the width
+    // plus 120 pt and its body text, so a short box broke its layout.
+    double ios(double width) => width * 9 / 16 + 181;
+
+    Future<void> completeLoad(WidgetTester tester) async {
+      sdk.loadHold!.complete();
+      sdk.loadHold = null;
+      await tester.pumpAndSettle();
+    }
+
+    Widget centered(double maxWidth, Widget child) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: child,
+        ),
+      ),
+    );
+
+    for (final width in [343.0, 600.0]) {
+      testWidgets('iOS, $width wide: the same rect while loading and once '
+          'loaded', (tester) async {
+        sdk.loadHold = Completer<void>();
+        final c = controller(platform: AdPlatform.ios);
+        await tester.pumpWidget(
+          centered(width, AdFlowNativeAd(controller: c, ownsController: true)),
+        );
+        await tester.pump();
+        expect(c.state.value, isA<AdLoading>());
+        final before = tester.getRect(find.byType(AdFlowNativeAd));
+        expect(before.size, Size(width, ios(width)));
+
+        await completeLoad(tester);
+        expect(c.state.value, isA<AdLoaded>());
+        expect(tester.getRect(find.byType(AdFlowNativeAd)), before);
+        expect(
+          tester.getRect(find.byKey(ObjectKey(sdk.natives.single))),
+          before,
+          reason: 'the ad is hosted in the whole slot',
+        );
+
+        await tester.pumpWidget(host(const SizedBox()));
+      });
+
+      testWidgets('Android, $width wide: 350, loading and loaded', (
+        tester,
+      ) async {
+        sdk.loadHold = Completer<void>();
+        final c = controller(platform: AdPlatform.android);
+        await tester.pumpWidget(
+          centered(width, AdFlowNativeAd(controller: c, ownsController: true)),
+        );
+        await tester.pump();
+        expect(tester.getSize(find.byType(AdFlowNativeAd)), Size(width, 350));
+
+        await completeLoad(tester);
+        expect(tester.getSize(find.byType(AdFlowNativeAd)), Size(width, 350));
+
+        await tester.pumpWidget(host(const SizedBox()));
+      });
+    }
+
+    testWidgets('iOS: a width change (rotation, a fold opening) resizes the '
+        'loaded slot without reloading the ad', (tester) async {
+      final c = controller(platform: AdPlatform.ios);
+      Widget at(double width) =>
+          centered(width, AdFlowNativeAd(controller: c, ownsController: true));
+      await tester.pumpWidget(at(343));
+      await tester.pumpAndSettle();
+      expect(c.state.value, isA<AdLoaded>());
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), Size(343, ios(343)));
+
+      await tester.pumpWidget(at(600));
+      await tester.pump();
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), Size(600, ios(600)));
+      expect(sdk.natives, hasLength(1), reason: 'no reload for a new width');
+      expect(sdk.natives.single.disposed, isFalse);
+
+      await tester.pumpWidget(host(const SizedBox()));
+    });
+
+    testWidgets('iOS under IntrinsicWidth (an AlertDialog): as wide as the '
+        'dialog, as tall as the template at that width', (tester) async {
+      sdk.loadHold = Completer<void>();
+      final c = controller(platform: AdPlatform.ios);
+      await tester.pumpWidget(
+        host(
+          IntrinsicWidth(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(width: 360, height: 40),
+                AdFlowNativeAd(controller: c, ownsController: true),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final before = tester.getRect(find.byType(AdFlowNativeAd));
+      expect(before.size, Size(360, ios(360)));
+
+      await completeLoad(tester);
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.byType(AdFlowNativeAd)), before);
+
+      await tester.pumpWidget(host(const SizedBox()));
+    });
+
+    testWidgets('iOS under an unbounded width: the least width allowed and '
+        'the height below the media view', (tester) async {
+      final c = controller(platform: AdPlatform.ios);
+      await tester.pumpWidget(
+        host(
+          Row(children: [AdFlowNativeAd(controller: c, ownsController: true)]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(0, 181));
+
+      await tester.pumpWidget(host(const SizedBox()));
+    });
+
+    testWidgets('placeholderHeight still wins, at any width', (tester) async {
+      final c = controller(platform: AdPlatform.ios);
+      await tester.pumpWidget(
+        centered(
+          600,
+          AdFlowNativeAd(
+            controller: c,
+            ownsController: true,
+            placeholderHeight: 300,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(AdFlowNativeAd)), const Size(600, 300));
 
       await tester.pumpWidget(host(const SizedBox()));
     });

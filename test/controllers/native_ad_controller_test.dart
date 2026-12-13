@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:ad_flow/src/config/ad_flow_config.dart';
+import 'package:ad_flow/src/config/ad_platform.dart';
 import 'package:ad_flow/src/controllers/native_ad_controller.dart';
 import 'package:ad_flow/src/core/ad_block_reason.dart';
 import 'package:ad_flow/src/core/ad_flow_error.dart';
@@ -33,6 +34,7 @@ void main() {
   NativeAdController controller({
     NativeConfig? config,
     RetryConfig retryConfig = const RetryConfig(),
+    AdPlatform? platform,
   }) => NativeAdController(
     sdk: sdk,
     gate: AdGate(
@@ -47,6 +49,7 @@ void main() {
         ),
     adUnitId: 'unit-n',
     retry: RetryPolicy(retryConfig, random: () => 0.5),
+    platform: platform,
   );
 
   test('no load while consent is closed (invariant 1)', () async {
@@ -85,7 +88,8 @@ void main() {
   });
 
   test('reservedHeight follows the rendering path', () {
-    expect(controller().reservedHeight, 320); // medium template
+    // The medium template on the default test platform (Android): 350.
+    expect(controller().reservedHeight, 350);
     expect(
       controller(
         config: const NativeConfig(
@@ -104,6 +108,58 @@ void main() {
       ).reservedHeight,
       100,
     );
+  });
+
+  group("reservedHeightFor: the height Google's templates need (ADR-089)", () {
+    const small = NativeConfig(
+      adUnitId: PlatformAdUnitId(android: 'unit-n'),
+      templateKind: NativeTemplateKind.small,
+    );
+    const factory = NativeConfig(
+      adUnitId: PlatformAdUnitId(android: 'unit-n'),
+      factoryId: 'f',
+    );
+
+    test('Android medium: a fixed 350 at any width — its NativeAdView is '
+        '350 dp, so 320 cut off the call-to-action button', () {
+      final c = controller(platform: AdPlatform.android);
+      for (final width in [0.0, 320.0, 379.4, 600.0, 903.0]) {
+        expect(c.reservedHeightFor(width), 350, reason: 'width $width');
+      }
+      expect(c.reservedHeight, 350);
+    });
+
+    test('iOS medium: a 16:9 media view of the width plus 181 below it', () {
+      final c = controller(platform: AdPlatform.ios);
+      expect(c.reservedHeightFor(320), 320 * 9 / 16 + 181); // 361
+      expect(c.reservedHeightFor(400), 400 * 9 / 16 + 181); // 406
+      expect(c.reservedHeightFor(903), 903 * 9 / 16 + 181);
+      expect(c.reservedHeightFor(0), 181);
+      expect(c.reservedHeightFor(double.infinity), 181);
+      expect(c.reservedHeight, c.reservedHeightFor(320));
+    });
+
+    test('small template and factory rendering do not depend on the width or '
+        'the platform', () {
+      for (final platform in AdPlatform.values) {
+        for (final width in [0.0, 320.0, 903.0]) {
+          expect(
+            controller(
+              config: small,
+              platform: platform,
+            ).reservedHeightFor(width),
+            90,
+          );
+          expect(
+            controller(
+              config: factory,
+              platform: platform,
+            ).reservedHeightFor(width),
+            100,
+          );
+        }
+      }
+    });
   });
 
   test('reload disposes the old ad and loads a fresh one', () async {

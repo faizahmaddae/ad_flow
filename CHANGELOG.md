@@ -1,7 +1,9 @@
 ## 6.1.0
 
 Ad clicks reach the app, for a guard against invalid clicks (issue #21).
-Additive: nothing changes for an app that does not set the new hook.
+Additive: nothing changes for an app that does not set the new hook. One
+layout fix: a medium native template's slot is now as tall as Google's
+template, so the ad is no longer cut off (see FIXED).
 
 ### ADDED
 
@@ -20,6 +22,9 @@ Additive: nothing changes for an app that does not set the new hook.
   at any time.
 - `onClicked:` on the six controllers' constructors; `AdFlow` passes it for
   you. An `opened` banner/native overlay is not reported as a click.
+- `NativeAdController.reservedHeightFor(width)` — the height a native slot
+  that wide needs (below), and `platform:` on its constructor (`AdFlow`
+  passes it).
 
 ### FIXED
 
@@ -30,6 +35,16 @@ Additive: nothing changes for an app that does not set the new hook.
   Future.catchError must return a value of the future's type"). Applies to
   every app callback (`onPaidEvent`, `onAdBlocked`, `onConsentChanged`,
   rewards).
+- **The medium native template is no longer cut off.** `AdFlowNativeAd`
+  gave it a 320-tall slot. Google's Android medium template is 350 dp tall
+  at any width, so its call-to-action button was cut to about 10 dp; the iOS
+  one is a 16:9 image of the width plus its text and button, so a wide slot
+  broke its layout (the button covered the headline). The slot is now 350
+  on Android and `width × 9/16 + 181` on iOS (361 at 320 wide), loading or
+  loaded, and follows a width change without a reload. Measured on an Android
+  emulator and an iOS simulator. A medium slot is therefore taller than
+  before; `placeholderHeight` still overrides it. `reservedHeight` is now
+  the height at 320 wide (350 on Android, 361 on iOS).
 
 ## 6.0.0
 
