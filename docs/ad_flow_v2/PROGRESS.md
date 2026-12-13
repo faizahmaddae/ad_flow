@@ -6,7 +6,12 @@
 > **Phase 35 (5.x) — 5.6.0: ad clicks reach the app (issue #21, 2026-12-12)**
 > — the 6.1.0 `AdFlow.onAdClicked` hook, back-ported from tag `v5.5.0` on
 > `feat/on-ad-clicked-5.x` (ADR-088). Same code, 5.x docs (README "Invalid
-> clicks"). `flutter analyze` clean; `flutter test` green (see the commit).
+> clicks"). `flutter analyze` clean; `flutter test` 687 green. Second check
+> (2026-12-13, ADR-088 second addendum): Android emulator (API 37.1, plugin
+> 9.3.0) — banner 2 of 2, interstitial 2 of 2 and native 1 of 1 clicks
+> reported; a second independent review found no blocker (README
+> `enableAds()` coordination, `safeUnawaited`, test gaps fixed); the example
+> builds (APK, iOS simulator).
 > Review fixes (ADR-088 addendum): typed-`Future` callback isolation,
 > complete guard advice, `AdClickEvent` final + `responseId`, the example's
 > iOS lock for plugin 9.3.0.

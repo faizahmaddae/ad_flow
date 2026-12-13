@@ -97,5 +97,20 @@ void main() {
       await pumpEventQueue();
       expect(reported, isEmpty);
     });
+
+    test('a rejecting TYPED Future<bool> is reported once, with no second '
+        'error (a Future<bool> is a Future<void> too)', () async {
+      Future<bool> cleanup() async {
+        await Future<void>.delayed(Duration.zero);
+        throw StateError('cancel blew up');
+      }
+
+      // A catchError handler returning nothing threw a second, unhandled
+      // ArgumentError for a Future<bool>, which fails this test.
+      safeUnawaited(cleanup(), debugName: 'typed');
+      await pumpEventQueue();
+      expect(reported, hasLength(1));
+      expect(reported.single.exception, isA<StateError>());
+    });
   });
 }

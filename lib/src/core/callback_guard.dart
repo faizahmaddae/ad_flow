@@ -71,14 +71,20 @@ void guardedCallback(void Function() callback, {required String debugName}) {
 /// `FlutterError.reportError` instead, so teardown always completes cleanly.
 void safeUnawaited(Future<void>? future, {String debugName = 'cleanup'}) {
   if (future == null) return;
-  future.catchError((Object error, StackTrace stack) {
-    FlutterError.reportError(
-      FlutterErrorDetails(
-        exception: error,
-        stack: stack,
-        library: 'ad_flow',
-        context: ErrorDescription('while disposing/cancelling ($debugName)'),
-      ),
-    );
-  });
+  // `then`, not `catchError`, for the reason in [guardedCallback]: a
+  // `Future<bool>` is a `Future<void>` too, and a catchError handler that
+  // returns nothing would turn its rejection into a second, unhandled error.
+  future.then<void>(
+    (_) {},
+    onError: (Object error, StackTrace stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'ad_flow',
+          context: ErrorDescription('while disposing/cancelling ($debugName)'),
+        ),
+      );
+    },
+  );
 }

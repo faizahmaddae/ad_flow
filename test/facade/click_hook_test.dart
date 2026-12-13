@@ -183,6 +183,41 @@ void main() {
       ads.dispose();
     });
 
+    test(
+      'a click after the dismiss, or after dispose, is not reported',
+      () async {
+        final ads = await boot(
+          const AdFlowConfig(
+            testMode: false,
+            globalFrequencyCap: FrequencyCap(),
+            interstitial: InterstitialConfig(
+              adUnitId: PlatformAdUnitId(android: 'i-a'),
+              cap: FrequencyCap(),
+            ),
+          ),
+        );
+        final clicks = <AdClickEvent>[];
+        ads.onAdClicked = clicks.add;
+        final controller = ads.interstitial;
+
+        expect(await controller.show(), isTrue);
+        final ad1 = sdk.interstitials.single;
+        // In the dismiss's own turn, before the handle is torn down.
+        ad1
+          ..simulateDismissed()
+          ..simulateClicked();
+        expect(clicks, isEmpty, reason: 'a click after the dismiss');
+        await pumpEventQueue();
+
+        expect(await controller.show(), isTrue);
+        final ad2 = sdk.interstitials.last;
+        expect(ad2, isNot(same(ad1)));
+        ads.dispose();
+        ad2.simulateClicked(); // in dispose's own turn
+        expect(clicks, isEmpty, reason: 'a click after dispose');
+      },
+    );
+
     test('a click with no hook set changes nothing', () async {
       final ads = await boot(formats.first.config);
       final controller = ads.interstitial;
@@ -292,6 +327,10 @@ void main() {
       await native.load();
 
       sdk.natives.single
+        ..responseSummary = const AdResponseSummary(
+          responseId: 'resp-n',
+          adSourceName: 'Partner N',
+        )
         ..simulateEvent(ViewAdEvent.opened)
         ..simulateEvent(ViewAdEvent.clicked);
       expect(clicks, [
@@ -299,6 +338,8 @@ void main() {
           slot: NativeAdController.slotName,
           adUnitId: 'n-a',
           isFullScreen: false,
+          responseId: 'resp-n',
+          adSourceName: 'Partner N',
         ),
       ]);
       expect(native.state.value, isA<AdLoaded>());
