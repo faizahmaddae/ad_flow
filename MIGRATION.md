@@ -1,7 +1,9 @@
 # Upgrading 5.x → 6.0.0
 
 Most apps change a few lines — and delete the wrapper code they wrote around
-5.x. Apply in order; `flutter analyze` points at every call site.
+5.x. Apply in order; `flutter analyze` points at every call site. Coming from
+5.6 with `ads.onAdClicked`? Depend on `^6.1.0`: the click hook is not in
+6.0.0, and it works the same in 6.1.
 
 | 5.x | 6.0 |
 | --- | --- |

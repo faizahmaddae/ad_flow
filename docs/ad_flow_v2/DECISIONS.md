@@ -282,21 +282,21 @@ app code uses it.
 **Consequences.** Additive: 6.1.0, and 5.6.0 on the 5.x line for the nine
 apps still on `^5.x` (the issue suggested 5.4.0, which is taken). README §6
 describes the guard. Guarded by `test/facade/click_hook_test.dart` (all four
-full-screen formats, banner and native; without the dispatch 9 of its 10
-tests fail), the isolation tests in `error_containment_test.dart` and
+full-screen formats, banner and native; without any click dispatch 11 of
+its 13 tests fail), the isolation tests in `error_containment_test.dart` and
 `async_callback_containment_test.dart`, `ad_click_event_test.dart`, and a
 click-count invariant in the interstitial fuzz (without the dispatch, 17 of 24
 seeds fail).
 
 **Addendum (independent review + device check, 2026-12-12).** No blocker in
 the click path. Changed after the review:
-- **Repeat clicks verified on iOS** (simulator, Google's test ads, plugin
-  9.3.0 / iOS SDK 13.13.0): two clicks on one interstitial and two on one
-  banner each reached `onAdClicked`, with one paid event per impression, and
-  `show()` still completed on the close. Android is not run on a device; its
-  `onAdClicked` is documented by Google as "called when a click is recorded",
-  and the issue's AdMob data (36 clicks on 4 impressions) suggests the Android
-  SDK records repeat clicks.
+- **Repeat clicks verified on iOS and Android** (Google's test ads, plugin
+  9.3.0): on the iOS simulator (SDK 13.13.0), two clicks on one interstitial
+  and two on one banner each reached `onAdClicked`, with one paid event per
+  impression, and `show()` still completed on the close. On an Android
+  emulator (API 37.1, 2026-12-13) the same held, plus one native click, with
+  both the 6.1.0 and the 5.6.0 example; on each return from the browser while
+  the interstitial was up, the App Open ad stayed blocked (`otherAdShowing`).
 - **`AdClickEvent` is a `final class`** (apps construct it in tests but never
   implement it, so a field can be added in a minor) and gained `responseId`
   (the same ID means the same ad — a guard can tell many clicks on one ad from
@@ -318,3 +318,18 @@ the click path. Changed after the review:
 - Kept: a click the SDK reports after ad_flow let go of the ad (closed,
   replaced, disposed) is dropped — the plugin drops events for disposed ads
   too, and it can never be credited to the wrong ad.
+
+**Addendum (second check before release, 2026-12-13).** Android verified (above).
+A second independent review found no blocker. Changed:
+- **`enableAds()` is decided in one place** (README): the guard advice named
+  only Remove-Ads, but any caller of `enableAds()` ends a guard's
+  `disableAds()` cooldown — a remote kill switch that turns ads back on
+  whenever its flag is off (the 5.x README's own example, fixed there) would
+  lift it on the next config fetch, and a Remove-Ads purchase with it.
+- **`safeUnawaited` had the same `catchError` bug** (latent: every caller
+  passes a `Future<void>`); now `then<void>(…, onError:)`, fail-first test.
+- Tests: a click after the dismiss or after dispose is not reported (fails
+  if the subscription outlives the ad); the native click carries its
+  response (fails without the read). A `reported` check that could never
+  fail is gone: the old second error was an uncaught zone error, which
+  fails the test by itself.

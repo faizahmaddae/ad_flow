@@ -127,11 +127,11 @@ void main() {
     await pumpEventQueue();
 
     expect(reported.where((r) => r.exception is StateError), hasLength(1));
-    expect(
-      reported.where((r) => r.exception is ArgumentError),
-      isEmpty,
-      reason: 'catchError on a Future<bool> used to throw a second error',
-    );
+    // The old second error (`catchError` on a Future<bool>: "The error
+    // handler of Future.catchError must return a value of the future's
+    // type") was an UNCAUGHT ArgumentError, never a FlutterError report, so
+    // `reported` cannot show it: it fails this test through the test zone
+    // (checked by putting `catchError` back).
     sdk.interstitials.last.simulateDismissed();
     ads.dispose();
   });

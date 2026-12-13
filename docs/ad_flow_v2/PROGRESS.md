@@ -13,14 +13,15 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
 `feat/on-ad-clicked-5.x` (from tag `v5.5.0`) — every app is still on `^5.x`.
 
 1. `AdFlow.onAdClicked` + `AdClickEvent` (`slot`, `adUnitId`, `isFullScreen`,
-   `adSourceName`): every click the SDK records, all six formats, isolated
-   through `guardedCallback`. The full-screen engine used to drop the click;
-   banner/native used it only for the ADR-042 latch.
-2. Tests: `test/facade/click_hook_test.dart` (10, neuter-checked: 9 fail
-   without the dispatch), `test/core/ad_click_event_test.dart`, one test each
-   in `error_containment_test.dart` / `async_callback_containment_test.dart`,
-   and a click-count invariant in the interstitial fuzz (neuter: 17 of 24
-   seeds fail). 647 tests on 6.1.0.
+   `responseId`, `adSourceName`): every click the SDK records, all six
+   formats, isolated through `guardedCallback`. The full-screen engine used to
+   drop the click; banner/native used it only for the ADR-042 latch.
+2. Tests: `test/facade/click_hook_test.dart` (13; neuter-checked: without any
+   click dispatch 11 of 13 fail), `test/core/ad_click_event_test.dart`,
+   isolation tests in `error_containment_test.dart` /
+   `async_callback_containment_test.dart` / `callback_guard_test.dart`, and a
+   click-count invariant in the interstitial and banner fuzz (neuter: 17 and 9
+   of 24 seeds fail). 654 tests on 6.1.0 (687 on the 5.6.0 branch).
 3. Docs: README §6 (hook + click guard), CHANGELOG, ADR-088, the example logs
    clicks; `public_api_test` pins 69 types.
 
@@ -34,6 +35,15 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
    completed (`showAtLaunch`, `disableAds`, re-apply per `initialize`);
    `AdClickEvent` is `final` and has `responseId`; more tests. Repeat clicks
    on one ad verified on the iOS simulator (2 + 2 clicks reported).
+
+6. Second check before release (2026-12-13, ADR-088 second addendum):
+   Android emulator (API 37.1, plugin 9.3.0), 6.1.0 and 5.6.0 examples —
+   banner 2 of 2, interstitial 2 of 2, native 1 of 1 clicks reported,
+   `show()` completed on the close. A second independent review: no
+   blocker; README `enableAds()` coordination, `safeUnawaited`'s latent
+   `catchError`, two test gaps and one vacuous assertion fixed. Both
+   examples build (APK, iOS simulator); CI's Flutter 3.50.3 / Dart 3.14.3
+   are hotfixes with no analyzer or formatter change.
 
 Not done — issue part 2, the built-in `clickGuard`: a refusal with its own
 reason needs a new `AdBlockReason` case, which is breaking (ADR-088
@@ -193,7 +203,11 @@ Done (one commit each, tree green after each):
   fails with `INSTALL_FAILED_INSUFFICIENT_STORAGE`. Use
   `flutter build apk --profile --target-platform android-arm64` (~31 MB; the
   example's IDs are Google's sample units, so profile mode still serves test
-  ads), and uninstall the example afterwards.
+  ads), and uninstall the example afterwards. By 2026-12-13 its
+  `Pixel_10_Pro` AVD had 444 MB free and refused even the 32 MB profile APK
+  ("Requested internal only, but not enough space"): create a temporary AVD
+  (`avdmanager create avd -n and-xxxx -k "system-images;android-37.1;google_apis_playstore_ps16k;arm64-v8a" -d pixel_9`,
+  10 GB data partition), test there, and delete it afterwards.
 
 - Google's sample app ID has a console IDFA message, so on a device UMP asks
   ATT itself and the client-driven `attExplainer` step is (correctly)

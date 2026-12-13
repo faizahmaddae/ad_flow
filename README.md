@@ -346,8 +346,10 @@ click on the same ad included (`click.slot`, `click.isFullScreen`,
 hours, no full-screen ads on that device for 3 days. Keep the click times in
 storage, and during the cooldown either:
 
-- call `ads.disableAds()`: nothing loads or shows, banners included (if
-  Remove-Ads uses it too, re-enable only when both allow); or
+- call `ads.disableAds()`: nothing loads or shows, banners included. Any
+  `enableAds()` undoes it, so decide in one place: if Remove-Ads or a remote
+  kill switch also turn ads off, call `enableAds()` only when none of them,
+  the guard included, wants ads off; or
 - keep banners: skip `show()` and `showAtLaunch()`, and call
   `ads.appOpen?.stop()` so no app-open ad shows on resume (the full-screen
   slots keep loading).

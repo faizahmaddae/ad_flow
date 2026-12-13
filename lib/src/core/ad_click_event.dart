@@ -6,14 +6,16 @@ import '../seam/ad_sdk_types.dart';
 /// `AdFlow.onAdClicked` receives (6.1, ADR-088).
 ///
 /// The SDK reports each click it records, and a repeat click on the same ad
-/// is reported again (checked on iOS with Google's test ads), so one ad can
-/// produce several of these; [responseId] tells which clicks hit the same
-/// ad. One device clicking the same ads again and again is invalid traffic,
-/// which AdMob filters and holds the publisher responsible for.
+/// is reported again (checked on iOS and Android with Google's test ads), so
+/// one ad can produce several of these; [responseId] tells which clicks hit
+/// the same ad. One device clicking the same ads again and again is invalid
+/// traffic, which AdMob filters and holds the publisher responsible for.
 ///
 /// A `final class`, so fields can be added without breaking anyone; apps
 /// construct it (in tests) but never implement or extend it. Not to be
-/// confused with the seam's raw `AdClickedEvent`, which it is built from.
+/// confused with the seam's raw click signals it is built from:
+/// `AdClickedEvent` (full-screen ads) and `ViewAdEvent.clicked` (banner and
+/// native ads).
 @immutable
 final class AdClickEvent {
   /// Creates a click event.
