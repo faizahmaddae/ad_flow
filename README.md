@@ -62,7 +62,7 @@ dependencies:
   ad_flow: ^6.1.0
 ```
 
-Requirements (from `google_mobile_ads` 9.2): Flutter ≥ 3.38.1, Dart ≥ 3.10,
+Requirements (from `google_mobile_ads` 9.3): Flutter ≥ 3.38.1, Dart ≥ 3.10,
 iOS 13+, Android `minSdk 24` / `compileSdk 36`. Your Flutter version may
 require more (Flutter 3.47 itself needs iOS 15).
 

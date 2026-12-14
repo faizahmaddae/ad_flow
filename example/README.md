@@ -4,7 +4,7 @@ Demonstrates every ad_flow format — anchored adaptive banner, interstitial
 (with user-action pacing), rewarded, rewarded interstitial (with the mandatory
 intro/skip screen), native (medium template), app open (warm returns, plus the
 cold-launch ad on the startup screen) — and the privacy-options entry point,
-the Remove-Ads toggle, paid-event logging and the Ad Inspector.
+the Remove-Ads toggle, paid-event and click logging and the Ad Inspector.
 
 The config lists Google's sample ad units where your IDs would go. Debug runs
 serve test ads automatically (no `testMode` needed).
