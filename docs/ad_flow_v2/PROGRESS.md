@@ -8,15 +8,18 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
 ## Current phase
 
 **Phase 35 — 6.1.0 / 5.6.0: ad clicks reach the app (issue #21,
-2026-12-12)** — release-ready (ADR-088…091). 6.1.0 on `release/6.1.0` (from
-`main` at 6.0.0: the click hook, both native template slots, the
-google_mobile_ads `^9.3.0` floor) → PR to `main`; the 5.6.0 back-port on
-`release/5.6.0` (from tag `v5.5.0`: the click hook and the floor) → PR to a
-new `5.x` branch cut at `v5.5.0` — every app is still on `^5.x`. No native
-fix on 5.x: none of the nine apps shows a native ad (grepped 2026-12-13).
-Next: merge both (main needs `--admin`), wait for each merge commit's CI,
-then tag `v6.1.0` / `v5.6.0` (annotated, `ad_flow X.Y.Z`) — `publish.yml`
-publishes.
+2026-12-12)** — **shipped and published 2026-12-14** (ADR-088…091). 6.1.0
+(the click hook, both native template slots, the google_mobile_ads `^9.3.0`
+floor): PR #23 squash-merged into `main` as `683f3b5`, tag `v6.1.0`, on
+pub.dev (latest). 5.6.0 (the click hook and the floor, back-ported from tag
+`v5.5.0`; every app is still on `^5.x`): PR #22 squash-merged as `09269de`
+into `5.x`, a new maintenance branch cut at `v5.5.0` whose `ci.yml` also runs
+on `5.x`; tag `v5.6.0`, on pub.dev. Both via the tag-triggered `publish.yml`.
+Each tag went on once its merge commit's `ci`, `pana` and `example-build-ios`
+were green (the tree byte-identical to the PR head that had passed all four
+jobs); `example-build` went green 1–2 minutes later, before pub.dev
+published (14:37 UTC). No native fix on 5.x: none of the nine apps shows a
+native ad (grepped 2026-12-13).
 
 1. `AdFlow.onAdClicked` + `AdClickEvent` (`slot`, `adUnitId`, `isFullScreen`,
    `responseId`, `adSourceName`): every click the SDK records, all six
@@ -216,17 +219,15 @@ Done (one commit each, tree green after each):
 
 ## Next (ordered)
 
-1. Release Phase 35 (needs the maintainer's OK): push both branches; PR
-   6.1.0 into `main`; for 5.6.0 a `5.x` base branch from `v5.5.0` and a PR
-   into it (CI runs only on PRs to `main` — run the checks locally or widen
-   `ci.yml` on that branch). Tag each after its merge (`publish.yml` runs
-   format/analyze/test again and checks the tag against the pubspec).
-2. The app that reported the click spike adds its guard on 5.6.0 (5 clicks in
+1. The app that reported the click spike adds its guard on 5.6.0 (5 clicks in
    24 h → no full-screen ads for 3 days), then AdMob is read by app version.
+2. Issue #21 (open): part 1 shipped in 6.1.0 / 5.6.0; part 2 (the built-in
+   `clickGuard`) waits on the maintainer's call ("Not done" above).
 3. Device check left: the client-driven `attExplainer` primer with a real
    app ID that has no console IDFA message (iOS item 16, Android item 17).
-4. Apps still on `^5.x` get the ATT-order fix with a plain `pub upgrade`
-   (5.5.0); 6.0 needs the migration below.
+4. Apps still on `^5.x` get the ATT-order fix and the click hook with a
+   `pub upgrade` to 5.6.0 (iOS may also need `pod update`); 6.0 needs the
+   migration below.
 5. Migrate the nine apps (one session per app, in its own repo), deleting their
    wrappers: wait-for-close adapters, `FullScreenPacing`, `PrivacyOptionsMirror`,
    nahjal's `ConsentThenAttGateway` + TCF channel, launch-wait code, debug
@@ -236,7 +237,7 @@ Done (one commit each, tree green after each):
 ## How to verify
 
 `dart format --output=none --set-exit-if-changed .` && `flutter analyze` &&
-`flutter test` (≈672 tests) && `cd example && flutter analyze && flutter test`
+`flutter test` (≈683 tests) && `cd example && flutter analyze && flutter test`
 && `dart pub publish --dry-run`.
 
 ## Traps hit this phase
