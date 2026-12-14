@@ -16,11 +16,12 @@
 > Review fixes (ADR-088 addendum): typed-`Future` callback isolation,
 > complete guard advice, `AdClickEvent` final + `responseId`, the example's
 > iOS lock for plugin 9.3.0.
-> Release-ready: PR `release/5.6.0` → `5.x` (a new branch cut at `v5.5.0`;
-> `ci.yml` now also runs on `5.x`). Then merge, wait for the merge commit's
-> CI, and tag `v5.6.0` on `5.x` (`publish.yml` publishes). The 6.1.0 native
-> slot fixes (ADR-089/090) are not back-ported: none of the nine apps shows
-> a native ad.
+> **Shipped and published 2026-12-14:** PR #22 squash-merged into `5.x` (a
+> new branch cut at `v5.5.0`; `ci.yml` now also runs on `5.x`) as `09269de`,
+> tag `v5.6.0`, on pub.dev via `publish.yml`; all four CI jobs on the merge
+> commit were green before pub.dev published. 6.1.0 shipped from `main` the
+> same day. The 6.1.0 native slot fixes (ADR-089/090) are not back-ported:
+> none of the nine apps shows a native ad.
 
 ## Current phase
 **Phase 33 — 5.5.0 consent order: GDPR first, ATT last (2026-11-18)** — implemented on branch `claude/ads-package-review-a0fe65`, NOT yet released (no PR, no tag). ADR-082.
