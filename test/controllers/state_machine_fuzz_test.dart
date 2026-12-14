@@ -63,6 +63,9 @@ void main() {
           ..canRequestAdsResult = true;
         final coordinator = FullScreenAdCoordinator();
         var enabled = true;
+        // Clicks on the live banner, and the ones the hook received (ADR-088).
+        var clicksSent = 0;
+        var clicksReported = 0;
         fakeAsync((async) {
           final c = BannerAdController(
             sdk: sdk,
@@ -76,6 +79,7 @@ void main() {
             adUnitId: 'unit-b',
             retry: RetryPolicy(const RetryConfig(), random: random.nextDouble),
             coordinator: coordinator,
+            onClicked: (_) => clicksReported++,
           );
 
           void checkInvariants(String afterOp) {
@@ -101,6 +105,13 @@ void main() {
                 reason: '[seed $seed after $afterOp] AdLoaded without handle',
               );
             }
+            expect(
+              clicksReported,
+              clicksSent,
+              reason:
+                  '[seed $seed after $afterOp] every click on the live '
+                  'banner is reported exactly once',
+            );
           }
 
           for (var i = 0; i < opsPerRun; i++) {
@@ -129,9 +140,9 @@ void main() {
               case 6:
                 final live = sdk.banners.where((b) => !b.disposed).toList();
                 if (live.isNotEmpty) {
-                  live.single.simulateEvent(
-                    ViewAdEvent.values[random.nextInt(4)],
-                  );
+                  final event = ViewAdEvent.values[random.nextInt(4)];
+                  live.single.simulateEvent(event);
+                  if (event == ViewAdEvent.clicked) clicksSent++;
                 }
               case 7:
                 async.elapse(Duration(seconds: 1 + random.nextInt(90)));
@@ -177,6 +188,9 @@ void main() {
         var enabled = true;
         var generation = 0;
         var now = DateTime(2026, 7, 17, 12);
+        // Clicks on the ad on screen, and the ones the hook received (ADR-088).
+        var clicksSent = 0;
+        var clicksReported = 0;
         fakeAsync((async) {
           final caps = _HoldableCaps(
             StoredFrequencyCapPolicy(
@@ -200,6 +214,7 @@ void main() {
             ),
             adUnitId: 'unit-i',
             retry: RetryPolicy(const RetryConfig(), random: random.nextDouble),
+            onClicked: (_) => clicksReported++,
             now: () => now,
           );
 
@@ -241,6 +256,13 @@ void main() {
                   '[seed $seed after $afterOp] coordinator claim must track '
                   'AdShowing exactly (single controller in this run)',
             );
+            expect(
+              clicksReported,
+              clicksSent,
+              reason:
+                  '[seed $seed after $afterOp] every click on the ad on '
+                  'screen is reported exactly once',
+            );
           }
 
           for (var i = 0; i < opsPerRun; i++) {
@@ -267,6 +289,8 @@ void main() {
               case 6:
                 final ad = shownAd();
                 if (ad != null && c.state.value is AdShowing) {
+                  ad.simulateClicked();
+                  clicksSent++;
                   ad.simulateDismissed();
                 }
               case 7:

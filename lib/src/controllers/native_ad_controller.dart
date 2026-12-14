@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../config/ad_flow_config.dart';
+import '../config/ad_platform.dart';
 import '../core/ad_block_reason.dart';
+import '../core/ad_click_event.dart';
 import '../core/ad_controller.dart';
 import '../core/ad_flow_error.dart';
 import '../core/ad_load_state.dart';
@@ -23,9 +25,13 @@ import '../seam/ad_sdk_types.dart';
 class NativeAdController implements AdController {
   /// Creates a controller for the native slot.
   ///
+  /// [onPaid] receives impression-level revenue events, [onClicked] every
+  /// click the SDK records on this native ad (ADR-088).
   /// [coordinator] — when given, a click/open on this native ad is reported to
   /// it, so the app-open manager does not stack an app-open ad on the foreground
   /// event that follows (ADR-042). `AdFlow.native()` passes it for you.
+  /// [platform] picks the template geometry for [reservedHeightFor]; it
+  /// defaults to the running platform.
   NativeAdController({
     required AdSdk sdk,
     required AdGate gate,
@@ -34,9 +40,11 @@ class NativeAdController implements AdController {
     FullScreenAdCoordinator? coordinator,
     RetryPolicy? retry,
     void Function(AdPaidEvent event)? onPaid,
+    void Function(AdClickEvent event)? onClicked,
     void Function(String slotName, AdBlockReason reason)? onBlocked,
     void Function()? onDisposed,
     DateTime Function()? now,
+    AdPlatform? platform,
   }) : _sdk = sdk,
        _gate = gate,
        _config = config,
@@ -44,9 +52,11 @@ class NativeAdController implements AdController {
        _coordinator = coordinator,
        _retry = retry ?? RetryPolicy(const RetryConfig()),
        _onPaid = onPaid,
+       _onClicked = onClicked,
        _onBlocked = onBlocked,
        _onDisposed = onDisposed,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _platform = platform;
 
   /// The gate/cap slot name for native ads.
   static const slotName = 'native';
@@ -58,8 +68,10 @@ class NativeAdController implements AdController {
   final FullScreenAdCoordinator? _coordinator;
   final RetryPolicy _retry;
   final void Function(AdPaidEvent event)? _onPaid;
+  final void Function(AdClickEvent event)? _onClicked;
   final void Function(String slotName, AdBlockReason reason)? _onBlocked;
   final DateTime Function() _now;
+  final AdPlatform? _platform;
   DateTime? _loadedAt;
 
   /// Notified exactly once, when [dispose] runs — lets the minting `AdFlow`
@@ -95,6 +107,21 @@ class NativeAdController implements AdController {
     );
   }
 
+  /// Reports a click on the mounted native ad to the app, isolated like
+  /// [_dispatchPaid] (ADR-088).
+  void _dispatchClicked() {
+    final onClicked = _onClicked;
+    if (onClicked == null) return;
+    final handle = _handle;
+    final event = clickEventFor(
+      slot: slotName,
+      adUnitId: _adUnitId,
+      isFullScreen: false,
+      response: () => handle?.response,
+    );
+    guardedCallback(() => onClicked(event), debugName: 'onAdClicked');
+  }
+
   final ValueNotifier<AdLoadState> _state = ValueNotifier(const AdIdle());
   NativeHandle? _handle;
   StreamSubscription<AdPaidEvent>? _paidSub;
@@ -121,13 +148,69 @@ class NativeAdController implements AdController {
   /// when nothing is loaded / the SDK reported nothing.
   AdResponseSummary? get response => _handle?.response;
 
-  /// Height to reserve before the ad loads: the template minimums
-  /// (small ≈ 90, medium ≈ 320), or 100 for factory rendering.
-  double get reservedHeight => switch (_config.templateKind) {
-    NativeTemplateKind.small => 90,
-    NativeTemplateKind.medium => 320,
-    null => 100,
-  };
+  /// The slot's height at the narrowest width Google recommends for a
+  /// template (320): [reservedHeightFor] `(320)`.
+  double get reservedHeight => reservedHeightFor(320);
+
+  /// The height a slot [width] logical pixels wide needs, before and after
+  /// the ad loads — `AdFlowNativeAd` sizes its slot with it (ADR-089,
+  /// ADR-090).
+  ///
+  /// Google's templates are laid out differently per platform:
+  /// - small, Android: a quarter of the width (a 4:1 box: 90 at 360 wide,
+  ///   223 at 891). A shorter slot cuts off its bottom, the call-to-action
+  ///   button first;
+  /// - small, iOS: 104.3 pt at any width. A shorter slot squeezes the
+  ///   template: a shorter button, tighter margins, its image cut;
+  /// - medium, Android: a fixed 350 dp at any width (a 190 dp media view). A
+  ///   shorter slot cuts off its bottom, the call-to-action button first;
+  /// - medium, iOS: from the width — a 16:9 media view, a 120 pt column of
+  ///   headline, button and spacing, and three lines of body text. A slightly
+  ///   shorter slot drops the body's last lines; a much shorter one breaks
+  ///   the template's layout.
+  ///
+  /// A taller slot leaves space below the ad. Factory rendering gets 100:
+  /// the app's own layout decides its real height.
+  double reservedHeightFor(double width) {
+    final finiteWidth = width.isFinite ? width : 0.0;
+    return switch (_config.templateKind) {
+      NativeTemplateKind.small => switch (_resolvedPlatform) {
+        AdPlatform.android => finiteWidth / 4,
+        AdPlatform.ios => _iosSmallHeight,
+      },
+      NativeTemplateKind.medium => switch (_resolvedPlatform) {
+        AdPlatform.android => _androidMediumHeight,
+        AdPlatform.ios => finiteWidth * 9 / 16 + _iosMediumBelowMedia,
+      },
+      null => 100,
+    };
+  }
+
+  // Google's iOS small template (GADTSmallTemplateView.xib) sizes itself and
+  // is pinned to the top of the slot: 10 pt, the text column (a 15 pt bold
+  // headline, 18 pt tall, then 5 pt and the 19 pt Ad badge row), 10 pt, the
+  // button (the column ÷ 1.3) and 10 pt. The width changes only its image, a
+  // square a quarter of the width, centred. Measured: 313 px at 3x (104.33
+  // pt) at 434 and at 919 pt wide.
+  static const double _iosSmallHeight = 10 + 42 + 10 + 42 / 1.3 + 10;
+
+  // Google's Android medium template: a NativeAdView fixed at 350 dp tall
+  // (gnt_medium_template_view.xml in google_mobile_ads).
+  static const double _androidMediumHeight = 350;
+
+  // Google's iOS medium template below its 16:9 media view
+  // (GADTMediumTemplateView.xib): headline row 51, three 10 pt gaps, button
+  // 39, and three lines of 17 pt body text, 20.33 pt each (an AdMob body is
+  // at most 90 characters: three lines at the widths phones give it).
+  static const double _iosMediumBelowMedia = 181;
+
+  // A height guess never throws: a platform ad_flow does not serve (a
+  // desktop target, a test override) gets Android's geometry.
+  late final AdPlatform _resolvedPlatform =
+      _platform ??
+      (defaultTargetPlatform == TargetPlatform.iOS
+          ? AdPlatform.ios
+          : AdPlatform.android);
 
   /// Whether the loaded native ad has outlived [NativeConfig.maxAdAge].
   ///
@@ -341,11 +424,15 @@ class NativeAdController implements AdController {
 
   /// A click on this native ad backgrounds the app; tell the coordinator so the
   /// foreground event that follows is treated as a return FROM AN AD, not a
-  /// fresh warm start (ADR-042).
+  /// fresh warm start (ADR-042). A click is also reported to the app
+  /// (ADR-088); an `opened` overlay is not a click.
   void _onViewEvent(ViewAdEvent event) {
     if (_disposed) return;
     switch (event) {
-      case ViewAdEvent.opened || ViewAdEvent.clicked:
+      case ViewAdEvent.clicked:
+        _coordinator?.noteViewAdOpened();
+        _dispatchClicked();
+      case ViewAdEvent.opened:
         _coordinator?.noteViewAdOpened();
       case ViewAdEvent.closed:
         // See BannerAdController._onViewEvent: starts the latch's grace

@@ -1,7 +1,27 @@
+# Upgrading 6.0.x → 6.1.0
+
+**Nothing in your Dart code has to change.** Two things to know:
+
+1. **google_mobile_ads `^9.3.0` is now required** (was `^9.2.0`). Same
+   Flutter, Dart, Android and iOS minimums; Android's default SDK (25.5.0)
+   and UMP are unchanged. **iOS:** the plugin now needs Google Mobile Ads SDK
+   `~> 13.13`. If `flutter build ios` stops in `pod install` (the message can
+   claim a "higher minimum iOS deployment version"), your committed
+   `ios/Podfile.lock` still pins an older SDK: run
+   `cd ios && pod update Google-Mobile-Ads-SDK google_mobile_ads` and commit
+   the new lock.
+2. **Native template slots match Google's templates** (no longer cut off or
+   squeezed): **medium** is taller — 350 on Android, 16:9 of the width plus
+   181 on iOS (ADR-089); **small** is a quarter of the width on Android
+   (80 at 320 wide, 100 at 400) and 104.3 on iOS (ADR-090). Keep an iOS
+   small slot at most 400 wide. `placeholderHeight` still overrides both.
+
 # Upgrading 5.x → 6.0.0
 
 Most apps change a few lines — and delete the wrapper code they wrote around
-5.x. Apply in order; `flutter analyze` points at every call site.
+5.x. Apply in order; `flutter analyze` points at every call site. Coming from
+5.6 with `ads.onAdClicked`? Depend on `^6.1.0`: the click hook is not in
+6.0.0, and it works the same in 6.1.
 
 | 5.x | 6.0 |
 | --- | --- |

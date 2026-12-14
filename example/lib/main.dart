@@ -55,6 +55,13 @@ Future<void> main() async {
     '${event.adSourceName == null ? '' : ', via ${event.adSourceName}'})',
   );
 
+  // Every click the SDK records (any format, tagged with its slot): the signal
+  // for a guard against invalid clicks (README §6).
+  ads.onAdClicked = (click) => debugPrint(
+    '[ad_flow] click: ${click.slot}/${click.adUnitId}'
+    '${click.adSourceName == null ? '' : ' via ${click.adSourceName}'}',
+  );
+
   // "Why aren't my ads showing?" — every refused load/show reports its reason
   // (consent pending, Remove-Ads, frequency cap, expiry…). Most reasons are
   // NORMAL; wire this to your logger during rollout.

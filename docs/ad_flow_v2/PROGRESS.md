@@ -7,6 +7,92 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
 
 ## Current phase
 
+**Phase 35 — 6.1.0 / 5.6.0: ad clicks reach the app (issue #21,
+2026-12-12)** — release-ready (ADR-088…091). 6.1.0 on `release/6.1.0` (from
+`main` at 6.0.0: the click hook, both native template slots, the
+google_mobile_ads `^9.3.0` floor) → PR to `main`; the 5.6.0 back-port on
+`release/5.6.0` (from tag `v5.5.0`: the click hook and the floor) → PR to a
+new `5.x` branch cut at `v5.5.0` — every app is still on `^5.x`. No native
+fix on 5.x: none of the nine apps shows a native ad (grepped 2026-12-13).
+Next: merge both (main needs `--admin`), wait for each merge commit's CI,
+then tag `v6.1.0` / `v5.6.0` (annotated, `ad_flow X.Y.Z`) — `publish.yml`
+publishes.
+
+1. `AdFlow.onAdClicked` + `AdClickEvent` (`slot`, `adUnitId`, `isFullScreen`,
+   `responseId`, `adSourceName`): every click the SDK records, all six
+   formats, isolated through `guardedCallback`. The full-screen engine used to
+   drop the click; banner/native used it only for the ADR-042 latch.
+2. Tests: `test/facade/click_hook_test.dart` (13; neuter-checked: without any
+   click dispatch 11 of 13 fail), `test/core/ad_click_event_test.dart`,
+   isolation tests in `error_containment_test.dart` /
+   `async_callback_containment_test.dart` / `callback_guard_test.dart`, and a
+   click-count invariant in the interstitial and banner fuzz (neuter: 17 and 9
+   of 24 seeds fail). 654 tests on 6.1.0 (687 on the 5.6.0 branch).
+3. Docs: README §6 (hook + click guard), CHANGELOG, ADR-088, the example logs
+   clicks; `public_api_test` pins 69 types.
+
+4. google_mobile_ads 9.3.0 (2026-12-09, after main's last green CI) needs
+   iOS SDK `~> 13.13`; the example's `Podfile.lock` pinned 13.11.0, so
+   `example-build-ios` would have failed on the PR. Lock updated (`pod update`
+   of the two pods), example built for the iOS simulator. RESEARCH §1 has 9.3.0.
+
+5. Independent review + device check (ADR-088 addendum): no blocker. Fixed:
+   typed-`Future` callback rejections escaped `guardedCallback`; guard advice
+   completed (`showAtLaunch`, `disableAds`, re-apply per `initialize`);
+   `AdClickEvent` is `final` and has `responseId`; more tests. Repeat clicks
+   on one ad verified on the iOS simulator (2 + 2 clicks reported).
+
+6. Second check before release (2026-12-13, ADR-088 second addendum):
+   Android emulator (API 37.1, plugin 9.3.0), 6.1.0 and 5.6.0 examples —
+   banner 2 of 2, interstitial 2 of 2, native 1 of 1 clicks reported,
+   `show()` completed on the close. A second independent review: no
+   blocker; README `enableAds()` coordination, `safeUnawaited`'s latent
+   `catchError`, two test gaps and one vacuous assertion fixed. Both
+   examples build (APK, iOS simulator); CI's Flutter 3.50.3 / Dart 3.14.3
+   are hotfixes with no analyzer or formatter change.
+
+7. Medium native template no longer cut off (ADR-089, branch
+   `fix/native-medium-cta` on top of `feat/on-ad-clicked`): the slot is 350
+   on Android (Google's template is 350 dp at any width; 320 cut its button
+   to ~10 dp) and `width × 9/16 + 181` on iOS (a 16:9 media view of the
+   width; a 320 slot broke the layout on wide screens).
+   `NativeAdController.reservedHeightFor(width)` + `platform:`;
+   `AdFlowNativeAd` sizes through a `_NativeSlot` render object (ADR-074's
+   rules kept). Before/after checked on an Android emulator and the iPhone
+   Duo simulator, folded and open; clicks still land. A second independent
+   review (no blocker) added: no throw on an unsupported platform (Android
+   geometry), tests for each relayout, IntrinsicHeight, dry layout and the
+   facade's platform (each neuter-checked), corrected docs. 672 tests.
+   Follow-up: the small template — done, item 8.
+
+8. Small native template no longer cut off (ADR-090; built as 6.1.1 on
+   `fix/native-small-template`, folded into the unreleased 6.1.0 on
+   `release/6.1.0`). Measured with ADR-089's probe: Android's template is a quarter
+   of its width (94.86 dp at 379.43 dp wide, 222.86 at 891.43; the old 90
+   hid the call-to-action button and half the "Ad" badge at 891), iOS's
+   104.33 pt at both 434 and 919 pt wide (90 squeezed it). Small is now
+   `width / 4` on Android and 104.31 on iOS in `reservedHeightFor`.
+   Before/after on a temporary Pixel 9 AVD (portrait, landscape) and a
+   temporary iPhone Duo simulator (folded, open), both deleted afterwards;
+   a tap on INSTALL still opens the store / reaches `onAdClicked`. Evidence
+   (screenshots, uiautomator dumps) is in the side-session notes folder,
+   `small-template/`, outside the repo. 11 new tests, neuter-checked (a
+   fixed 90 fails 13 tests). Google's iOS small template has validator findings
+   of its own that no slot height fixes — its image (a square a quarter of
+   the width) overflows above ~417 pt and is under 120 pt below 480 — so
+   the docs say to keep an iOS small slot at most 400 wide.
+
+9. google_mobile_ads `^9.3.0` is the floor (ADR-091): plugin CHANGELOG,
+   9.2.0↔9.3.0 source diff and Google's release notes read; no ad_flow API
+   change; iOS SDK `~> 13.13` (apps may need `pod update`); Next-Gen builds
+   now exclude `play-services-ads` app-wide. MIGRATION "6.0.x → 6.1.0".
+
+Not done — issue part 2, the built-in `clickGuard`: a refusal with its own
+reason needs a new `AdBlockReason` case, which is breaking (ADR-088
+Rejected). The maintainer decides: 7.0, or now with `frequencyCapped`.
+
+## Previous phase
+
 **Phase 34 — 6.0.0, the simplification release (2026-11-18)** — **shipped and
 published** (ADR-083…087). 5.5.0: PR #19 squash-merged as `8416e87`, tag
 `v5.5.0`, on pub.dev. 6.0.0: PR #20 squash-merged as `51015be`, tag `v6.0.0`,
@@ -130,11 +216,18 @@ Done (one commit each, tree green after each):
 
 ## Next (ordered)
 
-1. Device check left: the client-driven `attExplainer` primer with a real
+1. Release Phase 35 (needs the maintainer's OK): push both branches; PR
+   6.1.0 into `main`; for 5.6.0 a `5.x` base branch from `v5.5.0` and a PR
+   into it (CI runs only on PRs to `main` — run the checks locally or widen
+   `ci.yml` on that branch). Tag each after its merge (`publish.yml` runs
+   format/analyze/test again and checks the tag against the pubspec).
+2. The app that reported the click spike adds its guard on 5.6.0 (5 clicks in
+   24 h → no full-screen ads for 3 days), then AdMob is read by app version.
+3. Device check left: the client-driven `attExplainer` primer with a real
    app ID that has no console IDFA message (iOS item 16, Android item 17).
-2. Apps still on `^5.x` get the ATT-order fix with a plain `pub upgrade`
+4. Apps still on `^5.x` get the ATT-order fix with a plain `pub upgrade`
    (5.5.0); 6.0 needs the migration below.
-3. Migrate the nine apps (one session per app, in its own repo), deleting their
+5. Migrate the nine apps (one session per app, in its own repo), deleting their
    wrappers: wait-for-close adapters, `FullScreenPacing`, `PrivacyOptionsMirror`,
    nahjal's `ConsentThenAttGateway` + TCF channel, launch-wait code, debug
    placeholder IDs, and the `consentExplainer` argument (novels, jadval,
@@ -143,16 +236,30 @@ Done (one commit each, tree green after each):
 ## How to verify
 
 `dart format --output=none --set-exit-if-changed .` && `flutter analyze` &&
-`flutter test` (≈630 tests) && `cd example && flutter analyze && flutter test`
+`flutter test` (≈672 tests) && `cd example && flutter analyze && flutter test`
 && `dart pub publish --dry-run`.
 
 ## Traps hit this phase
+
+- The iPhone Duo simulator has two screens: `xcrun simctl io <udid>
+  screenshot` fails with "Invalid argument" until you pass `--display=1`
+  (folded, the outer screen) or `--display=3` (open); `simctl io <udid>
+  enumerate` lists them. Those are raw 3x pixels — measure there, not in the
+  panel's scaled screenshots. The panel itself needs the user's grant; an
+  unanswered request blocks the device for ten minutes.
+- `adb shell settings put system user_rotation 1` did not survive an app
+  relaunch on the API 37.1 emulator; `adb shell wm user-rotation lock 0|1`
+  does.
 
 - The maintainer's Android emulator has ~700 MB free: the 155 MB debug APK
   fails with `INSTALL_FAILED_INSUFFICIENT_STORAGE`. Use
   `flutter build apk --profile --target-platform android-arm64` (~31 MB; the
   example's IDs are Google's sample units, so profile mode still serves test
-  ads), and uninstall the example afterwards.
+  ads), and uninstall the example afterwards. By 2026-12-13 its
+  `Pixel_10_Pro` AVD had 444 MB free and refused even the 32 MB profile APK
+  ("Requested internal only, but not enough space"): create a temporary AVD
+  (`avdmanager create avd -n and-xxxx -k "system-images;android-37.1;google_apis_playstore_ps16k;arm64-v8a" -d pixel_9`,
+  10 GB data partition), test there, and delete it afterwards.
 
 - Google's sample app ID has a console IDFA message, so on a device UMP asks
   ATT itself and the client-driven `attExplainer` step is (correctly)

@@ -235,3 +235,279 @@ of claiming no ad could come. Disposing the manager now also ends a pending
 wait (it used to run until `maxWait`) — "disposed WHILE waiting" in the same
 suite, neuter-checked.
 
+## ADR-088 — Ad clicks reach the app: `AdFlow.onAdClicked` · accepted (2026-12-12)
+
+**Context.** Issue #21. The seam maps the SDK's click callback to
+`AdClickedEvent` (full-screen) and `ViewAdEvent.clicked` (banner/native), but
+the full-screen engine dropped it and the view controllers used it only for
+the ADR-042 latch. ad_flow owns every SDK callback, so an app could not see a
+click at all; the app-lifecycle route does not work either (on Android the app
+is already in the background under the ad's activity). An app on ad_flow saw
+AdMob report 4 interstitial impressions with 36 clicks, then 3 with 81, then 3
+with 192: one device, growing daily — invalid traffic that Google filters and
+holds the publisher responsible for, with the private invalid-clicks form
+retired. The usual protection is a client-side click guard, and it needs a
+click signal. Plugin source (9.3.0) checked: every format's click reaches Dart
+through `_invokeOnAdClicked` — Android `FlutterFullScreenContentCallback` and
+`FlutterAdListener.onAdClicked` (banners inherit it; the class comment saying
+otherwise is stale), iOS `adDidRecordClick`, `bannerViewDidRecordClick`,
+`nativeAdDidRecordClick`.
+
+**Decision.** `AdFlow.onAdClicked` (`void Function(AdClickEvent)`), shaped like
+`onPaidEvent`: assignable at any time and read at click time; each controller
+dispatches through `guardedCallback`, so a sync throw or an async rejection is
+reported and changes nothing. `AdClickEvent` is a value in `core/` (it is not a
+seam type): `slot` (the format: the controllers' `slotName`s, as in
+`AdPaidEvent.slot`), `adUnitId`, `isFullScreen`, and `adSourceName` read from
+the clicked ad's response (a read that throws costs only the source). All six
+formats report; for banner/native only `clicked` does (`opened` still feeds
+the ADR-042 latch, as before). Exported from the main library, the 69th type:
+app code uses it.
+
+**Rejected.**
+- A positional hook like `onAdBlocked(slot, reason)`: a class can gain a field
+  in a minor release, a function signature cannot.
+- An `AdFormat` enum: a new enum case is a breaking change (SKILL §6), and the
+  other surfaces tag with the slot string.
+- Full-screen clicks only (the issue's minimum): banner and native clicks are
+  invalid traffic too, the seam already had them, and one hook for every
+  format is what `onPaidEvent` does.
+- The built-in guard in this release (issue part 2, `AdFlowConfig.clickGuard`).
+  Refusing a show with a *distinct* reason needs a new `AdBlockReason` case,
+  which is breaking, and an app already has every lever: `onAdClicked`, its own
+  check before `show()`, and `ads.appOpen?.stop()` / `start()` for resume ads.
+  Left for the maintainer: 7.0 with its own reason, or now with
+  `frequencyCapped` as the reason.
+
+**Consequences.** Additive: 6.1.0, and 5.6.0 on the 5.x line for the nine
+apps still on `^5.x` (the issue suggested 5.4.0, which is taken). README §6
+describes the guard. Guarded by `test/facade/click_hook_test.dart` (all four
+full-screen formats, banner and native; without any click dispatch 11 of
+its 13 tests fail), the isolation tests in `error_containment_test.dart` and
+`async_callback_containment_test.dart`, `ad_click_event_test.dart`, and a
+click-count invariant in the interstitial fuzz (without the dispatch, 17 of 24
+seeds fail).
+
+**Addendum (independent review + device check, 2026-12-12).** No blocker in
+the click path. Changed after the review:
+- **Repeat clicks verified on iOS and Android** (Google's test ads, plugin
+  9.3.0): on the iOS simulator (SDK 13.13.0), two clicks on one interstitial
+  and two on one banner each reached `onAdClicked`, with one paid event per
+  impression, and `show()` still completed on the close. On an Android
+  emulator (API 37.1, 2026-12-13) the same held, plus one native click, with
+  both the 6.1.0 and the 5.6.0 example; on each return from the browser while
+  the interstitial was up, the App Open ad stayed blocked (`otherAdShowing`).
+- **`AdClickEvent` is a `final class`** (apps construct it in tests but never
+  implement it, so a field can be added in a minor) and gained `responseId`
+  (the same ID means the same ad — a guard can tell many clicks on one ad from
+  one click on many).
+- **Guard advice completed** (README, dartdoc): `stop()` covers only resume
+  ads — a guard also skips `showAtLaunch()`, or uses `disableAds()`, which
+  stops every load and show; both, like the hook, belong to one `AdFlow` and
+  are re-applied after every `initialize`.
+- **`guardedCallback` used `catchError`, whose handler must return the
+  Future's type**: a callback returning a failing `Future<bool>` (a
+  `prefs.setStringList` in the hook, which the guard advice invites) raised a
+  second, uncaught `ArgumentError`. Now `then<void>(…, onError:)`; fail-first
+  test in `callback_guard_test.dart` and through the real chain in
+  `async_callback_containment_test.dart`.
+- More tests: attribution across two consecutive ads, a throwing hook on a
+  native ad, an async rejection on a banner click, and a click-count invariant
+  in the banner fuzz (without the dispatch, 9 of 24 seeds fail; on 5.x it
+  also covers the client-side refresh swap).
+- Kept: a click the SDK reports after ad_flow let go of the ad (closed,
+  replaced, disposed) is dropped — the plugin drops events for disposed ads
+  too, and it can never be credited to the wrong ad.
+
+**Addendum (second check before release, 2026-12-13).** Android verified (above).
+A second independent review found no blocker. Changed:
+- **`enableAds()` is decided in one place** (README): the guard advice named
+  only Remove-Ads, but any caller of `enableAds()` ends a guard's
+  `disableAds()` cooldown — a remote kill switch that turns ads back on
+  whenever its flag is off (the 5.x README's own example, fixed there) would
+  lift it on the next config fetch, and a Remove-Ads purchase with it.
+- **`safeUnawaited` had the same `catchError` bug** (latent: every caller
+  passes a `Future<void>`); now `then<void>(…, onError:)`, fail-first test.
+- Tests: a click after the dismiss or after dispose is not reported (fails
+  if the subscription outlives the ad); the native click carries its
+  response (fails without the read). A `reported` check that could never
+  fail is gone: the old second error was an uncaught zone error, which
+  fails the test by itself.
+
+## ADR-089 — A native slot is as tall as Google's template at its width · accepted (2026-12-13)
+
+**Context.** `AdFlowNativeAd` reserved a fixed 320 for the medium template
+(RESEARCH: "medium ≈ min 320×320"). The 6.1.0 release check's Android
+emulator run (API 37.1, Pixel 9 profile) showed the example's medium
+template with its call-to-action button cut to 26 px, about 10 dp. Google's
+Android template (`gnt_medium_template_view.xml`) is a `NativeAdView` fixed
+at 350 dp: a 190 dp media view, a 60 dp headline row, the body and a
+35–50 dp button. A 320 slot clipped its bottom 30 dp. The iOS template
+(`GADTMediumTemplateView.xib`) sizes itself and is pinned to the top of the
+slot: a 16:9 media view of the full width, then a 51 pt headline row, the
+body or star-rating label, a 39 pt button and three 10 pt gaps. A slot a
+little short drops the body's last lines (the label gives way first:
+compression resistance 750); below `width × 9/16 + 140.33` required
+constraints break: at 903 pt wide in the 320 slot the button covered the
+headline row. Google's native validator reported no issue either way. Measured with
+a 640-tall probe slot: Android 350.1 dp at 379 dp wide; iOS 384.5 pt at
+434 pt wide with a one-line label (434 × 9/16 + 120 + 20.3).
+
+**Decision.** `NativeAdController.reservedHeightFor(width)`. Medium is 350
+on Android and `width × 9/16 + 181` on iOS. The 181 is the 120 pt column
+(51 + three 10 pt gaps + 39) plus three lines of 17 pt body text, 20.33 pt
+each: an AdMob body is at most 90 characters, three lines at phone widths. Small stays 90 and factory rendering 100.
+`reservedHeight` is `reservedHeightFor(320)`. `AdFlowNativeAd` sizes its
+slot with it through a small render object (`_NativeSlot`). The slot keeps
+ADR-074's rules: the full width it is given, the same box loading or
+loaded, and the least width under an unbounded one; IntrinsicWidth (an
+AlertDialog) still works. It also reports its intrinsic height for a width
+(IntrinsicHeight, a stretched Row) and its dry layout. The platform comes
+from the facade (`AdFlow.initialize(platform:)`), defaulting to the running
+one; a platform ad_flow does not serve gets Android's geometry, never a
+throw during layout.
+
+**Rejected.**
+- A LayoutBuilder: it throws under IntrinsicWidth (ADR-074).
+- One constant per platform: iOS needs the width.
+- Capping the width at 400 like Google's Flutter sample: it changes every
+  wide layout and still needs a width-dependent height below the cap.
+- Reserving one or two body lines on iOS: the template would not break (the
+  body label gives way first), but a long body would lose its last lines in
+  most phone slots. 181 shows the longest AdMob body in full at phone widths
+  for at most 41 pt of blank space under a short one.
+
+**Consequences.** A medium slot is taller than before: 350 on Android, and
+361–406 on iOS phones (320–400 wide). On iOS it grows with the width — about
+660 on a landscape iPhone, about 955 on a 13" iPad — because the template
+does; an app that wants it smaller gives the slot a narrower width
+(`ConstrainedBox(maxWidth: 400)`). On iOS an ad with a star rating or a
+short body leaves up to 41 pt below its button, and a body longer than
+three lines (four in a 250 pt dialog; taller scripts such as Thai or Hindi)
+loses its last lines — cosmetic, not broken. Apps that set
+`placeholderHeight` keep their height. Clicks still reach the ad through
+the new box (checked on both platforms). Not re-measured: the small
+template (90). Google's Android small template is width ÷ 4 tall
+(`layout_constraintDimensionRatio="H,4:1"`), 90 only at 360 dp, and the
+iOS one adds up to about 101 pt, so it likely has the same bug above
+360 dp — a follow-up, measured the same way.
+
+Guarded by `native_ad_controller_test.dart` (heights per kind and platform)
+and `ad_flow_native_ad_test.dart`. The widget tests cover the slot at 343
+and 600 wide on both platforms, loading and loaded, plus a width change
+without a reload, IntrinsicWidth, IntrinsicHeight, dry layout, an unbounded
+width, a controller swap, a `placeholderHeight` change, the facade's
+platform and an unsupported platform. Neuter-checked: back to a fixed 320,
+15 tests fail; a slot that ignores its width, 4–5; each of the relayouts,
+the intrinsic heights, the dry layout, the facade wiring and the platform
+fallback, its own test (second independent review, 2026-12-13).
+The small template was measured too: ADR-090.
+
+## ADR-090 — The small native template's slot: a quarter of the width on Android, 104.3 on iOS · accepted (2026-12-13)
+
+**Context.** ADR-089 measured the medium template and left the small one's
+90 unchecked. Google's sources disagreed with it: Android's
+`gnt_small_template_view.xml` sizes its content with
+`layout_constraintDimensionRatio="H,4:1"`, and iOS's
+`GADTSmallTemplateView.xib` adds up its own height. Measured with ADR-089's
+probe — a slot 300 tall over magenta next to the default slot over cyan
+(google_mobile_ads 9.3.0, Google's sample units):
+- Android (a temporary Pixel 9 AVD, API 37.1; uiautomator bounds): the
+  template's box is 94.86 dp at 379.43 dp wide and 222.86 dp at 891.43
+  (landscape): a quarter of the width both times. Its `NativeAdView` fills
+  the slot and the box sits at its top. The 90 slot cut 4.9 dp of padding
+  off its bottom at 379 dp; at 891 dp it hid the call-to-action button and
+  half of the "Ad" badge.
+- iOS (a temporary iPhone Duo simulator, iOS 27.2; raw 3x screenshots,
+  `simctl io screenshot --display=1|3`): 313 px, 104.33 pt, at both 434 pt
+  (folded) and 919 pt (open). The template is pinned to the slot's top
+  (bottom ≥, ADR-089): 10 + the text column (a 15 pt bold headline, 18 pt
+  tall, + 5 + the 19 pt Ad-badge row) + 10 + the button (the column ÷ 1.3,
+  required) + 10 = 104.31. The 90 slot squeezed it to 90: a shorter button,
+  tighter margins, its image cut at the top and bottom.
+
+**Decision.** `reservedHeightFor(width)` gives the small template
+`width / 4` on Android (0 under an unbounded width, where the slot is 0
+wide) and 104.31 on iOS at any width. `reservedHeight` (at 320) becomes 80
+on Android and 104.31 on iOS; factory rendering keeps 100. Nothing else
+changes: `_NativeSlot` already sizes the slot from its width (ADR-089).
+Shipped in 6.1.0, with ADR-089 (it was built as 6.1.1, then folded into
+the unreleased 6.1.0).
+
+**Rejected.**
+- Keeping 90 as a floor on Android: below 360 dp the template is shorter
+  than 90 (80 at 320), so a floor only adds blank space under it.
+- Reserving for taller scripts on iOS: a Thai or Hindi headline makes the
+  line taller (about 109 / 113 pt by ADR-089's line heights), so every Latin
+  ad would get up to 9 pt of blank space, and a taller headline is only
+  squeezed by a few points (a slightly shorter button), not cut.
+- Rounding the iOS height up to a whole pixel (104⅓): the Flutter box and
+  the platform view round differently per screen scale; the difference is
+  under one pixel (a 1 px hairline of the slot's background can show under
+  the template).
+- Fixing Google's iOS image overflow (below) with the slot: the template's
+  height does not follow the slot, so no slot height changes it.
+
+**Consequences.** An Android small slot follows its width: shorter than
+before under 360 dp (80 at 320), taller above it (100 at 400, 150 at 600,
+223 at 891). An iOS small slot is 14 pt taller than before. Measured after
+the fix: the whole template shows in both orientations on Android and on
+both Duo screens; a tap on INSTALL opened the Play Store (Android) and
+reached `onAdClicked` (iOS). Google's iOS template has limits of its own
+that no slot height fixes: its image is a square `≤ 0.25 × width`, centred,
+so above about 417 pt wide it is taller than the template and is cut, and
+Google's validator reports "Advertiser assets outside native ad view" (the
+SDK logs "Not all asset views lie inside the native ad view"); below 480 pt
+it is smaller than 120 pt, so a video ad gets the validator's "MediaView is
+too small for video" warning. At 400 wide only that warning remained, so
+the docs say to keep an iOS small slot at most 400 wide. Android's validator
+reported no issues at either width. Before/after screenshots and the
+uiautomator dumps are in the side-session notes folder (outside the repo).
+
+Guarded by `native_ad_controller_test.dart` (the small template per
+platform at the measured widths) and `ad_flow_native_ad_test.dart` (the
+slot at 343 and 600 wide on both platforms, loading and loaded; an Android
+width change without a reload; IntrinsicWidth; IntrinsicHeight; an
+unbounded width; the facade's platform). Neuter-checked: back to a fixed
+90, 13 tests fail; Android ignoring the width, 7; the platforms swapped,
+13; a wrong iOS height, 6.
+
+## ADR-091 — google_mobile_ads `^9.3.0` is the floor · accepted (2026-12-13)
+
+**Context.** google_mobile_ads 9.3.0 was published on 2026-12-09, and ad_flow
+required `^9.2.0`. CI and apps already resolve 9.3.0, because nothing locks
+the plugin. Read from its CHANGELOG, from a diff of the 9.2.0 and 9.3.0
+sources in the pub cache, and from Google's release notes:
+- iOS: the SDK goes from 13.11 to 13.13. 13.12 adds paid-event delegate
+  callbacks and deprecates `paidEventHandler` and `adWillDismiss…`; 13.13
+  adds `creativeSummary` and deprecates the old mediation adapter
+  protocols. Nothing is removed or breaking.
+- Android: the default SDK stays 25.5.0. The Next-Gen SDK goes from 1.5.0
+  to 1.7.0, with fixes for banner load failures, the adaptive banner size
+  and `onAppEvent`.
+- UMP is unchanged.
+- Dart: `AdError` gains `mediationError`, set only on Next-Gen show
+  failures on Android.
+- Gradle: a legacy build excludes the Next-Gen SDK from the whole app, and
+  a Next-Gen build excludes `play-services-ads(-lite)`. The
+  `USE_NEXT_GEN_SDK` define is now parsed as a boolean; in 9.2.0, `false`
+  turned Next-Gen on.
+
+ad_flow uses no new API. Its seam compiles and its 600+ tests pass on 9.3.0.
+The example's `Podfile.lock` already moved to 13.13 for the 6.1.0 release
+(ADR-088 addendum).
+
+**Decision.** Raise the floor to `^9.3.0` in 6.1.0, and in 5.6.0 on the 5.x
+line. Every app then gets the iOS SDK fixes and the define fix, and pana's
+floor check tests the version CI actually builds. `mediationError` is not
+surfaced: ad_flow targets the default SDK, where it is always null.
+
+**Rejected.** Keeping `^9.2.0`. It costs nothing at resolve time, but it
+lets an app's lockfile stay on 9.2.0 with the 13.11 iOS SDK, a combination
+CI no longer builds.
+
+**Consequences.** An app whose `ios/Podfile.lock` pins an older SDK runs
+`pod update Google-Mobile-Ads-SDK google_mobile_ads` (MIGRATION, CHANGELOG).
+Current `gma_mediation_*` adapters need `^9.1.0`, so they still resolve
+(checked 2026-12-13). A Next-Gen build drops `play-services-ads`, which
+mediation adapters need (doc/MEDIATION_SETUP.md).

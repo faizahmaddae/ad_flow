@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/ad_flow_config.dart';
 import '../core/ad_block_reason.dart';
+import '../core/ad_click_event.dart';
 import '../core/ad_controller.dart';
 import '../core/ad_flow_error.dart';
 import '../core/ad_load_state.dart';
@@ -66,7 +67,8 @@ class BannerAdController implements AdController {
   ///
   /// [adUnitId] is the already-resolved unit ID for the current platform
   /// (test-mode substitution happens in `AdFlowConfig`). [onPaid] receives
-  /// impression-level revenue events.
+  /// impression-level revenue events, [onClicked] every click the SDK records
+  /// on this banner (ADR-088).
   /// [coordinator] — when given, the controller reports a click/open on this
   /// banner to it, so the app-open manager knows the foreground event that
   /// follows is a return FROM AN AD and does not stack an app-open ad on it
@@ -83,6 +85,7 @@ class BannerAdController implements AdController {
     FullScreenAdCoordinator? coordinator,
     RetryPolicy? retry,
     void Function(AdPaidEvent event)? onPaid,
+    void Function(AdClickEvent event)? onClicked,
     void Function(String slotName, AdBlockReason reason)? onBlocked,
     void Function()? onDisposed,
     BannerHeightMemory? heightMemory,
@@ -93,6 +96,7 @@ class BannerAdController implements AdController {
        _coordinator = coordinator,
        _retry = retry ?? RetryPolicy(const RetryConfig()),
        _onPaid = onPaid,
+       _onClicked = onClicked,
        _onBlocked = onBlocked,
        _onDisposed = onDisposed,
        _heightMemory = heightMemory ?? BannerHeightMemory();
@@ -107,6 +111,7 @@ class BannerAdController implements AdController {
   final FullScreenAdCoordinator? _coordinator;
   final RetryPolicy _retry;
   final void Function(AdPaidEvent event)? _onPaid;
+  final void Function(AdClickEvent event)? _onClicked;
   final void Function(String slotName, AdBlockReason reason)? _onBlocked;
   final BannerHeightMemory _heightMemory;
 
@@ -141,6 +146,21 @@ class BannerAdController implements AdController {
       () => onPaid(event.taggedWithSlot(slotName)),
       debugName: 'onPaidEvent',
     );
+  }
+
+  /// Reports a click on the mounted banner to the app, isolated like
+  /// [_dispatchPaid] (ADR-088).
+  void _dispatchClicked() {
+    final onClicked = _onClicked;
+    if (onClicked == null) return;
+    final handle = _handle;
+    final event = clickEventFor(
+      slot: slotName,
+      adUnitId: _adUnitId,
+      isFullScreen: false,
+      response: () => handle?.response,
+    );
+    guardedCallback(() => onClicked(event), debugName: 'onAdClicked');
   }
 
   final ValueNotifier<AdLoadState> _state = ValueNotifier(const AdIdle());
@@ -471,11 +491,15 @@ class BannerAdController implements AdController {
   /// Tell the coordinator, so the app-open manager treats the foreground event
   /// that follows as a return FROM AN AD rather than a fresh warm start —
   /// otherwise the user closes the landing page and is immediately handed an
-  /// app-open ad (ADR-042).
+  /// app-open ad (ADR-042). A click is also reported to the app (ADR-088); an
+  /// `opened` overlay is not a click.
   void _onViewEvent(ViewAdEvent event) {
     if (_disposed) return;
     switch (event) {
-      case ViewAdEvent.opened || ViewAdEvent.clicked:
+      case ViewAdEvent.clicked:
+        _coordinator?.noteViewAdOpened();
+        _dispatchClicked();
+      case ViewAdEvent.opened:
         _coordinator?.noteViewAdOpened();
       case ViewAdEvent.closed:
         // The user left the ad's overlay/landing page — starts the latch's

@@ -2,11 +2,11 @@ PODS:
   - app_tracking_transparency (0.0.1):
     - Flutter
   - Flutter (1.0.0)
-  - Google-Mobile-Ads-SDK (13.11.0):
+  - Google-Mobile-Ads-SDK (13.13.0):
     - GoogleUserMessagingPlatform (>= 1.1)
-  - google_mobile_ads (9.2.0):
+  - google_mobile_ads (9.3.0):
     - Flutter
-    - Google-Mobile-Ads-SDK (~> 13.11)
+    - Google-Mobile-Ads-SDK (~> 13.13)
     - webview_flutter_wkwebview
   - GoogleUserMessagingPlatform (3.1.0)
   - shared_preferences_foundation (0.0.1):
@@ -43,12 +43,12 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   app_tracking_transparency: 3d84f147f67ca82d3c15355c36b1fa6b66ca7c92
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
-  Google-Mobile-Ads-SDK: 09d0868abe43b9f851b7b340a245679f0eafc96c
-  google_mobile_ads: 2d3c1fe797954fe6a4103b74eff2375c08eab20e
+  Google-Mobile-Ads-SDK: 868e0a62cf09e990ce7ac0a593072857a1ba83a3
+  google_mobile_ads: b01c3081664fbaa3199582e094a5be95225511ce
   GoogleUserMessagingPlatform: befe603da6501006420c206222acd449bba45a9c
   shared_preferences_foundation: a7c3904f2dedb3701dd1903cb152ef5e7df92422
   webview_flutter_wkwebview: 8ebf4fded22593026f7dbff1fbff31ea98573c8d
 
 PODFILE CHECKSUM: 3ba3a73b1b12adcf321a227a745625fe0888cc82
 
-COCOAPODS: 1.16.2
+COCOAPODS: 1.17.0

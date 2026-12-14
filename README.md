@@ -10,7 +10,7 @@ placements, content and console setup still decide final compliance.)
 [![google_mobile_ads](https://img.shields.io/badge/google__mobile__ads-9.x-green.svg)](https://pub.dev/packages/google_mobile_ads)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Built on `google_mobile_ads ^9.2.0` (Android + iOS). Upgrading? Read
+Built on `google_mobile_ads ^9.3.0` (Android + iOS). Upgrading? Read
 [MIGRATION](MIGRATION.md).
 
 - **Consent first.** No ad request before the UMP gate opens and the request
@@ -35,7 +35,7 @@ Built on `google_mobile_ads ^9.2.0` (Android + iOS). Upgrading? Read
 Paste into your assistant (Claude Code, Cursor, …) **inside your project**:
 
 ```
-Integrate (or upgrade to) the ad_flow Flutter package, version ^6.0.0. Do not guess its API.
+Integrate (or upgrade to) the ad_flow Flutter package, version ^6.1.0. Do not guess its API.
 
 1. First read ad_flow's README and MIGRATION.md and its public API
    (package:ad_flow/ad_flow.dart in the pub cache). Use only symbols that exist there.
@@ -59,7 +59,7 @@ Integrate (or upgrade to) the ad_flow Flutter package, version ^6.0.0. Do not gu
 
 ```yaml
 dependencies:
-  ad_flow: ^6.0.0
+  ad_flow: ^6.1.0
 ```
 
 Requirements (from `google_mobile_ads` 9.2): Flutter ≥ 3.38.1, Dart ≥ 3.10,
@@ -244,8 +244,13 @@ AdFlowNativeAd(adFlow: ads)
 
 `NativeConfig(templateKind: NativeTemplateKind.small | .medium)` needs no
 native code; `factoryId:` uses a platform `NativeAdFactory` —
-[doc/NATIVE_ADS_SETUP.md](doc/NATIVE_ADS_SETUP.md). Native ads expire after
-55 minutes and reload. A card you wrap around the ad stays visible after
+[doc/NATIVE_ADS_SETUP.md](doc/NATIVE_ADS_SETUP.md). The slot takes the full
+width it is given and the height Google's template needs at that width
+(small: a quarter of the width on Android, 104.3 on iOS — keep an iOS small
+slot at most 400 wide; medium: 350 on Android, 16:9 of the width plus 181 on
+iOS, so a wide iOS slot is tall — narrow it with a `ConstrainedBox` if
+needed). Native ads
+expire after 55 minutes and reload. A card you wrap around the ad stays visible after
 Remove-Ads unless you hide it with `ads.adsEnabled`.
 
 ### App open
@@ -324,6 +329,9 @@ ads.onPaidEvent = (e) => analytics.logAdImpression(
   adSource: e.adSourceName, // winning mediation network, when known
 );
 
+// Every click the SDK records, any format, tagged like paid events (6.1)
+ads.onAdClicked = (click) => clickGuard.record(click); // see Invalid clicks
+
 // "Why aren't my ads showing?"
 ads.onAdBlocked = (slot, reason) => log.info('ad_flow: $slot — ${reason.name}');
 await ads.openAdInspector(); // debug overlay on a test device
@@ -332,6 +340,28 @@ await ads.openAdInspector(); // debug overlay on a test device
 A refused load is a state of its own (`AdBlocked(reason)`), so a
 `ValueListenableBuilder` on a slot's `state` can show it. Most reasons are
 normal — a cap doing its job, a user skipping a rewarded intro.
+
+**Invalid clicks.** One device clicking the same ads over and over is invalid
+traffic: AdMob filters it, refunds the advertisers and holds the publisher
+responsible, and if it goes on it can limit ad serving for the app or the
+whole account. `onAdClicked` reports every click the SDK records, a repeat
+click on the same ad included (`click.slot`, `click.isFullScreen`,
+`click.responseId` — the same ID means the same ad — and
+`click.adSourceName`). A typical guard: after 5 full-screen clicks in 24
+hours, no full-screen ads on that device for 3 days. Keep the click times in
+storage, and during the cooldown either:
+
+- call `ads.disableAds()`: nothing loads or shows, banners included. Any
+  `enableAds()` undoes it, so decide in one place: if Remove-Ads or a remote
+  kill switch also turn ads off, call `enableAds()` only when none of them,
+  the guard included, wants ads off; or
+- keep banners: skip `show()` and `showAtLaunch()`, and call
+  `ads.appOpen?.stop()` so no app-open ad shows on resume (the full-screen
+  slots keep loading).
+
+Both last for one `AdFlow`: after every `initialize` (every app start) set
+`onAdClicked` again and re-apply the cooldown; undo it with `enableAds()` /
+`start()` when it ends.
 
 ## 7. Testing
 
@@ -367,6 +397,8 @@ calls are yours to wire: see [doc/MEDIATION_SETUP.md](doc/MEDIATION_SETUP.md).
 
 Next-Gen SDK (Android, experimental in the plugin): build with
 `--dart-define=USE_NEXT_GEN_SDK=true`; ad_flow's API is the same either way.
+Since plugin 9.3.0 that build excludes `play-services-ads` from the whole
+app, so check every mediation adapter works with Next-Gen first.
 
 ## 9. Policy checklist
 

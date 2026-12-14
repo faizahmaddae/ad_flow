@@ -1,3 +1,79 @@
+## 6.1.0
+
+Ad clicks reach the app, for a guard against invalid clicks (issue #21).
+The click hook is additive: nothing changes for an app that does not set
+it. One layout change: the small and medium native templates' slots are
+now as tall as Google's templates, so those ads are no longer cut off or
+squeezed (see FIXED). Requires
+google_mobile_ads `^9.3.0` (see CHANGED; iOS may need a `pod update`).
+
+### ADDED
+
+- **`AdFlow.onAdClicked`** — called once for every click the SDK records on
+  an ad ad_flow serves (a repeat click on the same ad included): interstitial,
+  rewarded, rewarded interstitial and app open, and banner and native ads.
+  Each `AdClickEvent` carries the `slot` (the format, as in
+  `AdPaidEvent.slot`), the `adUnitId`, `isFullScreen`, and — when the SDK
+  reported them — the `responseId` (the same ID means the same ad) and the
+  mediation `adSourceName`. ad_flow used to receive the click and drop it, and
+  an app had no other way to see it (it owns the SDK's callbacks). One device
+  clicking the same ads over and over is invalid traffic that AdMob holds the
+  publisher responsible for; README §6 ("Invalid clicks") describes a click
+  guard built on this hook. Isolated like `onPaidEvent`: a throwing or
+  rejecting callback is reported and changes nothing in ad_flow. Assignable
+  at any time.
+- `onClicked:` on the six controllers' constructors; `AdFlow` passes it for
+  you. An `opened` banner/native overlay is not reported as a click.
+- `NativeAdController.reservedHeightFor(width)` — the height a native slot
+  that wide needs (below), and `platform:` on its constructor (`AdFlow`
+  passes it).
+
+### FIXED
+
+- A callback that returns a typed `Future` which fails — e.g.
+  `ads.onAdClicked = (c) => prefs.setStringList(...)`, a `Future<bool>` — is
+  now contained like any other: the failure is reported once. It used to
+  raise a second, uncaught `ArgumentError` ("The error handler of
+  Future.catchError must return a value of the future's type"). Applies to
+  every app callback (`onPaidEvent`, `onAdBlocked`, `onConsentChanged`,
+  rewards).
+- **The medium native template is no longer cut off.** `AdFlowNativeAd`
+  gave it a 320-tall slot. Google's Android medium template is 350 dp tall
+  at any width, so its call-to-action button was cut to about 10 dp; the iOS
+  one is a 16:9 image of the width plus its text and button, so a wide slot
+  broke its layout (the button covered the headline). The slot is now 350
+  on Android and `width × 9/16 + 181` on iOS (361 at 320 wide), loading or
+  loaded, and follows a width change without a reload. Measured on an Android
+  emulator and an iOS simulator. A medium slot is therefore taller than
+  before, and on iOS it grows with the width (narrow a wide slot with a
+  `ConstrainedBox` if needed); `placeholderHeight` still overrides it. `reservedHeight` is now
+  the height at 320 wide (350 on Android, 361 on iOS).
+- **The small native template is no longer cut off or squeezed.**
+  `AdFlowNativeAd` gave it a 90-tall slot at any width. Google's Android
+  small template is a 4:1 box, a quarter of its width tall, so a wider slot
+  cut off its bottom: at 891 wide (a phone in landscape, a tablet) the
+  call-to-action button and half of the "Ad" badge were gone. The iOS one is
+  104.3 pt tall at any width, so 90 squeezed it (a shorter button, its image
+  cut). The slot is now `width ÷ 4` on Android and 104.3 on iOS, loading or
+  loaded, and follows a width change without a reload. Measured on an
+  Android emulator and an iOS simulator (ADR-090). An Android small slot is
+  therefore shorter than before below 360 wide (80 at 320) and taller above
+  it (100 at 400); `placeholderHeight` still overrides it. `reservedHeight`
+  (the height at 320 wide) is now 80 on Android and 104.3 on iOS. On iOS,
+  keep a small slot at most 400 wide: Google's template draws its image as a
+  square a quarter of the width, which above about 417 pt is taller than the
+  template, so the image is cut and Google's validator flags it.
+
+### CHANGED
+
+- **google_mobile_ads `^9.3.0` is required** (was `^9.2.0`). It brings the
+  Google Mobile Ads iOS SDK 13.13 (`~> 13.13`: if `pod install` fails, run
+  `pod update Google-Mobile-Ads-SDK google_mobile_ads` in `ios/`) and the
+  Next-Gen Android SDK 1.7.0; Android's default SDK (25.5.0) and UMP are
+  unchanged. Nothing in ad_flow's API changes. In a Next-Gen build the plugin
+  now excludes `play-services-ads` from the whole app — check mediation
+  adapters before using that experimental flag.
+
 ## 6.0.0
 
 A **simplification** release, driven by how nine production apps actually use
@@ -89,6 +165,12 @@ for the handle, event and load-spec types.
   GDPR flow (5.5.0), an EU user on iOS met four privacy screens in a row, and
   an App Store reviewer read primer + prompts as asking twice; Google's message
   already explains the choice. The ATT primer (`attExplainer`) stays.
+
+## 5.6.0
+
+The 6.1.0 `AdFlow.onAdClicked` hook and typed-`Future` callback fix,
+back-ported to the 5.x line for apps not yet on 6.0 (published from the 5.x
+branch; its README covers the 5.x API).
 
 ## 5.5.0
 
