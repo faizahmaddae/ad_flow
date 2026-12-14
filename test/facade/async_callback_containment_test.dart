@@ -80,6 +80,87 @@ void main() {
     ads.dispose();
   });
 
+  test('an ASYNC-rejecting onAdClicked (void Function(AdClickEvent)) is '
+      'contained through the controller→facade dispatch (ADR-088)', () async {
+    final ads = await boot(interstitialCfg);
+    await ads.whenReady;
+    ads.onAdClicked = (click) async {
+      await Future<void>.delayed(Duration.zero);
+      throw StateError('click guard async bug');
+    };
+
+    await ads.interstitial.load();
+    await pumpEventQueue();
+    expect(await ads.interstitial.show(), isTrue);
+    sdk.interstitials.last.simulateClicked();
+    await pumpEventQueue();
+
+    expect(
+      reported.where((r) => r.exception is StateError),
+      isNotEmpty,
+      reason:
+          'the async click-hook rejection must be reported, proving its '
+          'Future was observed and not dropped by the void wrapper',
+    );
+    sdk.interstitials.last.simulateDismissed();
+    ads.dispose();
+  });
+
+  test('a TYPED Future<bool> rejection from onAdClicked — what '
+      '`(click) => prefs.setStringList(...)` returns — is contained, with no '
+      'second error (ADR-088 review)', () async {
+    final ads = await boot(interstitialCfg);
+    await ads.whenReady;
+    Future<bool> persist(AdClickEvent click) async {
+      await Future<void>.delayed(Duration.zero);
+      throw StateError('disk full');
+    }
+
+    ads.onAdClicked = persist;
+
+    await ads.interstitial.load();
+    await pumpEventQueue();
+    expect(await ads.interstitial.show(), isTrue);
+    sdk.interstitials.last.simulateClicked();
+    await pumpEventQueue();
+
+    expect(reported.where((r) => r.exception is StateError), hasLength(1));
+    // The old second error (`catchError` on a Future<bool>: "The error
+    // handler of Future.catchError must return a value of the future's
+    // type") was an UNCAUGHT ArgumentError, never a FlutterError report, so
+    // `reported` cannot show it: it fails this test through the test zone
+    // (checked by putting `catchError` back).
+    sdk.interstitials.last.simulateDismissed();
+    ads.dispose();
+  });
+
+  test(
+    'an ASYNC-rejecting onAdClicked on a BANNER click is contained',
+    () async {
+      final ads = await boot(
+        const AdFlowConfig(
+          testMode: false,
+          banner: BannerConfig(adUnitId: PlatformAdUnitId(android: 'b-a')),
+        ),
+      );
+      await ads.whenReady;
+      ads.onAdClicked = (click) async {
+        await Future<void>.delayed(Duration.zero);
+        throw StateError('banner click async bug');
+      };
+      final banner = ads.banner();
+      await banner.load(width: 320);
+
+      sdk.banners.single.simulateEvent(ViewAdEvent.clicked);
+      await pumpEventQueue();
+
+      expect(reported.where((r) => r.exception is StateError), isNotEmpty);
+      expect(banner.state.value, isA<AdLoaded>());
+      banner.dispose();
+      ads.dispose();
+    },
+  );
+
   test('an ASYNC-rejecting onAdBlocked (void Function(String, AdBlockReason)) '
       'is contained through the dispatch chain', () async {
     final ads = await boot(interstitialCfg);

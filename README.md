@@ -11,7 +11,7 @@ console setup.)
 [![google_mobile_ads](https://img.shields.io/badge/google__mobile__ads-9.x-green.svg)](https://pub.dev/packages/google_mobile_ads)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Built on `google_mobile_ads ^9.2.0` (Android + iOS). Upgrading from an older
+Built on `google_mobile_ads ^9.3.0` (Android + iOS). Upgrading from an older
 ad_flow? Read [MIGRATION](MIGRATION.md).
 
 **What you get for free:**
@@ -58,7 +58,7 @@ Set up the ad_flow Flutter package (AdMob) in my project. Do it idiomatically �
    • If you find any: show me what it is, then REPLACE it with ad_flow equivalents and remove the
      old implementation (and the direct google_mobile_ads dependency if nothing else uses it).
    • If none: do a clean fresh integration.
-3. Add ad_flow: ^5.4.0 to pubspec and meet its min versions (Flutter >=3.38.1, iOS 13,
+3. Add ad_flow: ^5.6.0 to pubspec and meet its min versions (Flutter >=3.38.1, iOS 13,
    Android minSdk 24 / compileSdk 36). Platform setup: Android APPLICATION_ID meta-data, iOS
    GADApplicationIdentifier + NSUserTrackingUsageDescription + SKAdNetworkItems. Remind me to
    publish & verify app-ads.txt.
@@ -80,7 +80,7 @@ Upgrade my project's ad_flow to the latest release. Be careful — older majors 
 
 1. FIRST read ad_flow's MIGRATION.md plus the current README and public API
    (package:ad_flow/ad_flow.dart). Use only symbols that exist there.
-2. Bump ad_flow to ^5.4.0 and meet its min versions (Flutter >=3.38.1, Dart >=3.10, iOS 13,
+2. Bump ad_flow to ^5.6.0 and meet its min versions (Flutter >=3.38.1, Dart >=3.10, iOS 13,
    Android minSdk 24 / compileSdk 36; adopt the iOS UISceneDelegate lifecycle if I have a custom AppDelegate).
 3. Find EVERY older ad_flow usage (legacy AdFlow.instance/initializeWithExplainer/EasyBannerAd, old
    managers/widgets, a broad google_mobile_ads re-export). List them, then migrate each per MIGRATION.md.
@@ -106,7 +106,7 @@ to anchoredSize: AnchoredBannerSize.classic to keep the old ~60dp height).
 
 ```yaml
 dependencies:
-  ad_flow: ^5.4.0
+  ad_flow: ^5.6.0
 ```
 
 Requirements (from `google_mobile_ads` 9.2): Flutter ≥ 3.38.1, Dart ≥ 3.10,
@@ -702,6 +702,9 @@ ads.onPaidEvent = (e) => analytics.logAdImpression(
   adSource: e.adSourceName,  // winning mediation network, when known
 );
 
+ads.onAdClicked = (click) => clickGuard.record(click); // every click the SDK
+                             // records, any format (5.6) — see Invalid clicks
+
 ads.interstitial.response;   // AdResponseSummary? — which network filled the
                              // warm ad (mediation diagnostics)
 
@@ -715,13 +718,40 @@ you can stop serving ads fleet-wide without an app update (an AdMob policy
 review, a broken mediation adapter, a bad creative):
 
 ```dart
-// e.g. Firebase Remote Config, at startup and on config refresh:
-if (remoteConfig.getBool('ads_kill_switch')) {
+// e.g. Firebase Remote Config, at startup and on config refresh. Turn ads
+// back on only when nothing else wants them off (Remove-Ads, a click guard):
+if (remoteConfig.getBool('ads_kill_switch') ||
+    removeAdsBought ||
+    clickGuard.inCooldown) {
   ads.disableAds();
 } else {
   ads.enableAds();
 }
 ```
+
+### Invalid clicks
+
+One device clicking the same ads over and over is invalid traffic: AdMob
+filters it, refunds the advertisers and holds the publisher responsible, and
+if it goes on it can limit ad serving for the app or the whole account.
+`ads.onAdClicked` reports every click the SDK records, a repeat click on the
+same ad included (`click.slot`, `click.isFullScreen`, `click.responseId` —
+the same ID means the same ad — and `click.adSourceName`). A typical guard:
+after 5 full-screen clicks in 24 hours, no full-screen ads on that device for
+3 days. Keep the click times in storage, and during the cooldown either:
+
+- call `ads.disableAds()`: nothing loads or shows, banners included. Any
+  `enableAds()` undoes it, so decide in one place: if Remove-Ads or the kill
+  switch above also turn ads off, call `enableAds()` only when none of them,
+  the guard included, wants ads off; or
+- keep banners: skip `show()` and `showAtLaunchIfReady()`, and call
+  `ads.appOpenOrNull?.stop()` so no app-open ad shows on resume — after
+  `await ads.whenReady`, because startup starts that manager once consent
+  settles (the full-screen slots keep loading).
+
+Both last for one `AdFlow`: after every `initialize` (every app start) set
+`onAdClicked` again and re-apply the cooldown; undo it with `enableAds()` /
+`start()` when it ends.
 
 ### "Why aren't my ads showing?"
 
@@ -808,7 +838,9 @@ flutter build apk --dart-define=USE_NEXT_GEN_SDK=true
 ```
 
 iOS ignores the flag. It is experimental in Flutter; keep it off in
-production until Google declares Flutter support GA.
+production until Google declares Flutter support GA. Since plugin 9.3.0 that
+build excludes `play-services-ads` from the whole app, so check every
+mediation adapter works with Next-Gen first.
 
 ## 9. Mediation
 

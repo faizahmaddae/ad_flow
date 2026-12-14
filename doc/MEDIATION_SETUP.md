@@ -37,10 +37,10 @@ networks to `pubspec.yaml`; they bundle the correct native adapter on both
 platforms and usually expose the network's privacy APIs as Dart calls.
 
 The current adapters all require `google_mobile_ads: ^9.1.0` (checked
-2026-10-24: `gma_mediation_applovin` 2.6.5, `gma_mediation_unity` 1.11.1,
-`gma_mediation_meta` 1.7.1, `gma_mediation_ironsource` 2.7.0,
-`gma_mediation_mintegral` 2.1.5, `gma_mediation_pangle` 4.2.1,
-`gma_mediation_liftoffmonetize` 1.5.5), and ad_flow requires `^9.2.0`, so
+2026-12-13: `gma_mediation_applovin` 2.7.0, `gma_mediation_unity` 1.13.0,
+`gma_mediation_meta` 1.7.3, `gma_mediation_ironsource` 2.9.0,
+`gma_mediation_mintegral` 2.2.0, `gma_mediation_pangle` 4.3.1,
+`gma_mediation_liftoffmonetize` 1.6.0), and ad_flow requires `^9.3.0`, so
 they resolve together. Use a current adapter release: older ones pin
 `google_mobile_ads` 8.x and will not resolve. (Earlier ad_flow docs said
 Unity could not be combined with ad_flow 5.0 — that was true until
@@ -69,7 +69,10 @@ Versions and compatibility per network:
 
 If you experiment with the **Next-Gen SDK** build flag
 (`--dart-define=USE_NEXT_GEN_SDK=true`, Android-only, experimental), verify
-every adapter is Next-Gen-compatible first.
+every adapter is Next-Gen-compatible first: since `google_mobile_ads` 9.3.0
+that build excludes `play-services-ads` and `play-services-ads-lite` from the
+whole app (and the default build excludes the Next-Gen SDK), so an adapter
+that needs `play-services-ads` loses it.
 
 ## 3. iOS: SKAdNetworkItems
 

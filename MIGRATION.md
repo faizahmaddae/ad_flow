@@ -1,3 +1,15 @@
+# Upgrading 5.5.x → 5.6.0
+
+**Nothing in your Dart code has to change.** One thing to know:
+**google_mobile_ads `^9.3.0` is now required** (was `^9.2.0`). Same Flutter,
+Dart, Android and iOS minimums; Android's default SDK (25.5.0) and UMP are
+unchanged. **iOS:** the plugin now needs Google Mobile Ads SDK `~> 13.13`. If
+`flutter build ios` stops in `pod install` (the message can claim a "higher
+minimum iOS deployment version"), your committed `ios/Podfile.lock` still pins
+an older SDK: run `cd ios && pod update Google-Mobile-Ads-SDK google_mobile_ads`
+and commit the new lock. Coming from 5.2.x or 5.3.x? Read the 5.4.0 and 5.5.0
+sections below too.
+
 # Upgrading 5.4.x → 5.5.0
 
 No code change is required.

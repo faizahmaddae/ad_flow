@@ -1,5 +1,27 @@
 # PROGRESS — ad_flow v2/v3/v4/v5
 
+> **5.x maintenance line.** `main` is on 6.x; its `PROGRESS.md` is the live
+> record. This branch carries 5.x back-ports only.
+>
+> **Phase 35 (5.x) — 5.6.0: ad clicks reach the app (issue #21, 2026-12-12)**
+> — the 6.1.0 `AdFlow.onAdClicked` hook, back-ported from tag `v5.5.0` on
+> `release/5.6.0` (ADR-088). Same code, 5.x docs (README "Invalid
+> clicks"). `flutter analyze` clean; `flutter test` 687 green. Second check
+> (2026-12-13, ADR-088 second addendum): Android emulator (API 37.1, plugin
+> 9.3.0) — banner 2 of 2, interstitial 2 of 2 and native 1 of 1 clicks
+> reported; a second independent review found no blocker (README
+> `enableAds()` coordination, `safeUnawaited`, test gaps fixed); the example
+> builds (APK, iOS simulator). google_mobile_ads `^9.3.0` is the floor
+> (ADR-091; iOS apps may need `pod update`).
+> Review fixes (ADR-088 addendum): typed-`Future` callback isolation,
+> complete guard advice, `AdClickEvent` final + `responseId`, the example's
+> iOS lock for plugin 9.3.0.
+> Release-ready: PR `release/5.6.0` → `5.x` (a new branch cut at `v5.5.0`;
+> `ci.yml` now also runs on `5.x`). Then merge, wait for the merge commit's
+> CI, and tag `v5.6.0` on `5.x` (`publish.yml` publishes). The 6.1.0 native
+> slot fixes (ADR-089/090) are not back-ported: none of the nine apps shows
+> a native ad.
+
 ## Current phase
 **Phase 33 — 5.5.0 consent order: GDPR first, ATT last (2026-11-18)** — implemented on branch `claude/ads-package-review-a0fe65`, NOT yet released (no PR, no tag). ADR-082.
 
