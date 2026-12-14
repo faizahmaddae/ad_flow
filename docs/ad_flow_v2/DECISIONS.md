@@ -277,7 +277,8 @@ app code uses it.
   which is breaking, and an app already has every lever: `onAdClicked`, its own
   check before `show()`, and `ads.appOpen?.stop()` / `start()` for resume ads.
   Left for the maintainer: 7.0 with its own reason, or now with
-  `frequencyCapped` as the reason.
+  `frequencyCapped` as the reason. **Decided 2026-12-14: 7.0, with its own
+  reason** (issue #24), after the app-side guard's AdMob numbers; #21 closed.
 
 **Consequences.** Additive: 6.1.0, and 5.6.0 on the 5.x line for the nine
 apps still on `^5.x` (the issue suggested 5.4.0, which is taken). README §6

@@ -92,7 +92,8 @@ native ad (grepped 2026-12-13).
 
 Not done — issue part 2, the built-in `clickGuard`: a refusal with its own
 reason needs a new `AdBlockReason` case, which is breaking (ADR-088
-Rejected). The maintainer decides: 7.0, or now with `frequencyCapped`.
+Rejected). Decided 2026-12-14: 7.0, with its own reason — issue #24; #21
+closed as completed.
 
 ## Previous phase
 
@@ -221,8 +222,8 @@ Done (one commit each, tree green after each):
 
 1. The app that reported the click spike adds its guard on 5.6.0 (5 clicks in
    24 h → no full-screen ads for 3 days), then AdMob is read by app version.
-2. Issue #21 (open): part 1 shipped in 6.1.0 / 5.6.0; part 2 (the built-in
-   `clickGuard`) waits on the maintainer's call ("Not done" above).
+2. Issue #24, the built-in `clickGuard` (#21's part 2), is for 7.0: its
+   defaults (or whether it is needed) come from item 1's AdMob numbers.
 3. Device check left: the client-driven `attExplainer` primer with a real
    app ID that has no console IDFA message (iOS item 16, Android item 17).
 4. Apps still on `^5.x` get the ATT-order fix and the click hook with a
