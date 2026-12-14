@@ -5,7 +5,7 @@ Demonstrates every ad_flow format using **Google's official test ads**
 user-action pacing), rewarded, rewarded interstitial (with the mandatory
 intro/skip screen), native (medium template), app open (warm returns, plus
 the one-shot cold-launch opportunity on the startup screen), the
-privacy-options entry point, the Remove-Ads toggle, paid-event logging and
+privacy-options entry point, the Remove-Ads toggle, paid-event and click logging and
 the Ad Inspector.
 
 ## Run

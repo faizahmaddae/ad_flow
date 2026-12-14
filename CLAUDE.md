@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-`ad_flow` (v5.5.0; the docs folder history says "v2" — same architecture) — a Flutter package that wraps **`google_mobile_ads ^9.3.0`** (AdMob) into a policy-compliant, DI-based ad layer: banner, interstitial, rewarded, rewarded-interstitial, native and app-open ads, plus UMP consent and (opt-in) iOS ATT. Android + iOS only. Also depends on `app_tracking_transparency` (iOS ATT, opt-in mode) and `shared_preferences` (frequency-cap persistence).
+`ad_flow` (v5.6.0; the docs folder history says "v2" — same architecture) — a Flutter package that wraps **`google_mobile_ads ^9.3.0`** (AdMob) into a policy-compliant, DI-based ad layer: banner, interstitial, rewarded, rewarded-interstitial, native and app-open ads, plus UMP consent and (opt-in) iOS ATT. Android + iOS only. Also depends on `app_tracking_transparency` (iOS ATT, opt-in mode) and `shared_preferences` (frequency-cap persistence).
+
+**This is the `5.x` maintenance branch** (cut at `v5.5.0`) for apps still on `^5`: back-ports only. `main` is 6.x and its docs are the live record. Release: PR into `5.x`, then an annotated `v5.*` tag on the merge commit (`publish.yml` publishes; never `dart pub publish`).
 
 v2 is a ground-up rewrite: **no global singletons** (config and collaborators are injected). Public entry point is `AdFlow.initialize(config, {...}) → Future<AdFlow>`; `AdFlow.instance` is only a thin convenience pointer to the last-initialized instance.
 
@@ -17,7 +19,7 @@ Before writing any code, **load the `ad-flow-builder` skill** and read, in order
 
 ```bash
 flutter analyze                                   # MUST be clean (0 issues) before moving on
-flutter test                                      # full suite (~665 tests)
+flutter test                                      # full suite (~690 tests)
 flutter test --concurrency=2                      # use if the runner OOM-kills (exit 137)
 flutter test test/facade/ad_flow_test.dart        # one file
 flutter test --plain-name 'CONFIG-BEFORE-LOAD'    # one test/group by name substring
@@ -29,7 +31,7 @@ pana --no-warning .                               # package score (target 160/16
 
 Lints (in `analysis_options.yaml`, on top of `flutter_lints`): `unawaited_futures`, `close_sinks`, `cancel_subscriptions`, `avoid_print`, `prefer_final_locals`. `build/**` is excluded from analysis (Flutter ≥3.47 adds that exclude itself on `pub get`; it is committed so the tooling stops rewriting the file).
 
-Workflow: **verify by running** — after each change, `flutter analyze` clean + `flutter test` green before continuing. Ship small vertical slices; commit per slice; keep the tree green. Update `PROGRESS.md` at session end (skill §4 handoff protocol). Commit messages end with the `Co-Authored-By` trailer.
+Workflow: **verify by running** — after each change, `flutter analyze` clean + `flutter test` green before continuing. Ship small vertical slices; commit per slice; keep the tree green. Update `PROGRESS.md` at session end (skill §4 handoff protocol). Commits and PRs carry no AI attribution (no `Co-Authored-By` trailer).
 
 ## Architecture (the big picture)
 

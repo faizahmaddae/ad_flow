@@ -37,7 +37,7 @@ Precedence when they seem to conflict: **PROGRESS/PLAN** decide *what to do next
 
 **Ship small vertical slices.** One controller, one policy, one widget per slice. Each slice: implement → write/adjust tests → `flutter analyze` → `flutter test` → update `PROGRESS.md` → commit. A slice should be small enough that its diff is easy to review and its tests obviously cover it. Never make a large, sweeping, untested change — it cannot be safely handed off.
 
-**Never fabricate an API.** Use only `google_mobile_ads` 9.0.0 symbols documented in `RESEARCH.md`. If you are not certain a class/method/parameter exists, **grep the installed package source in the pub cache** (`find ~/.pub-cache -path '*google_mobile_ads*/lib/*.dart'`) and confirm before using it. A hallucinated API compiles in your head and fails on device — worse than pausing to check.
+**Never fabricate an API.** Use only `google_mobile_ads` symbols that exist at the package's floor (`^9.3.0` today; pana's `pub downgrade` check compiles against it) and that `RESEARCH.md` documents. If you are not certain a class/method/parameter exists, **grep the installed package source in the pub cache** (`find ~/.pub-cache -path '*google_mobile_ads*/lib/*.dart'`) and confirm before using it. A hallucinated API compiles in your head and fails on device — worse than pausing to check.
 
 **Prefer deleting to adding.** This is a rewrite; reuse the *battle-tested logic* from v1 (retry timing, the consent-sample flow, test-mode) but not its global-singleton structure. When in doubt, the simpler design that satisfies the invariants wins.
 
