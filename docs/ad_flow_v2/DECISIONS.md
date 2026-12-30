@@ -512,3 +512,30 @@ CI no longer builds.
 Current `gma_mediation_*` adapters need `^9.1.0`, so they still resolve
 (checked 2026-12-13). A Next-Gen build drops `play-services-ads`, which
 mediation adapters need (doc/MEDIATION_SETUP.md).
+
+## ADR-092 — The default ATT primer says "Continue" and argues for nothing · accepted (2026-12-30)
+
+**Context.** App Review rejected one of the maintainer's apps on 2026-12-30
+under Guideline 5.1.1(iv): "A message appears before the permission request,
+and to proceed users press a "Got it" button. Use words like "Continue" or
+"Next" on the button instead." "Got it" was this package's default since the
+primer exists, together with "Allowing it helps us show ads that are more
+relevant to you", an argument for one answer. An audit of the maintainer's
+apps the same day found the old default, or a translation of it, in several
+of them; an earlier app had been rejected for the button and the argument.
+
+**Decision.** The defaults of `AttExplainerContent` are "About tracking", a
+text that says what Apple will ask, what the permission is for and that the
+choice is the user's, and "Continue". The title is no longer "Allow
+tracking?": above a "Continue" button it reads as a question answered with
+yes. The footnote stays. The class doc, README §5 and the CHANGELOG state the
+rule, because an app's own copy is out of the package's reach.
+
+**Rejected.** An assert or a debug warning on `continueLabel`: copy comes in
+every language, so a check for "Got it" would miss the translations that were
+the problem.
+
+**Consequences.** Copy only, no API change. An app that passes no
+`attExplainerContent` shows the new words after an upgrade; an app with its
+own copy has to check it. Back-ported to 5.x. Guarded by
+`test/consent/explainer_content_test.dart`.

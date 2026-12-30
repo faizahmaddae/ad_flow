@@ -35,7 +35,7 @@ Built on `google_mobile_ads ^9.3.0` (Android + iOS). Upgrading? Read
 Paste into your assistant (Claude Code, Cursor, …) **inside your project**:
 
 ```
-Integrate (or upgrade to) the ad_flow Flutter package, version ^6.1.0. Do not guess its API.
+Integrate (or upgrade to) the ad_flow Flutter package, version ^6.1.1. Do not guess its API.
 
 1. First read ad_flow's README and MIGRATION.md and its public API
    (package:ad_flow/ad_flow.dart in the pub cache). Use only symbols that exist there.
@@ -59,7 +59,7 @@ Integrate (or upgrade to) the ad_flow Flutter package, version ^6.1.0. Do not gu
 
 ```yaml
 dependencies:
-  ad_flow: ^6.1.0
+  ad_flow: ^6.1.1
 ```
 
 Requirements (from `google_mobile_ads` 9.3): Flutter ≥ 3.38.1, Dart ≥ 3.10,
@@ -289,7 +289,9 @@ to tracking (Guideline 5.1.1(iv)).
   AttExplainerScreen.presenter(navigatorKey)`. ad_flow asks after the GDPR
   flow, never after a GDPR refusal, and never before the form on an offline
   launch. Do not also configure the console IDFA message. Localize its copy
-  with `attExplainerContent`.
+  with `attExplainerContent`; the button must say "Continue" or "Next" (App
+  Review rejects "Got it") and the text must not argue for allowing
+  (Guideline 5.1.1(iv)), like the defaults.
 
 Nothing of your own goes before the GDPR form: Google's message explains the
 choice itself (style it under *Privacy & messaging*), and an extra screen in
