@@ -7,6 +7,16 @@ and 6.0.0 is [REVIEW_2026-11.md](REVIEW_2026-11.md).
 
 ## Current phase
 
+**Phase 36 — the default ATT primer passes App Review (2026-12-30)** —
+**not released** (ADR-092). `AttExplainerContent()` now says "Continue" and
+argues for nothing; it said "Got it", which App Review rejects (Guideline
+5.1.1(iv)). Branches `fix/att-primer-neutral-default` (6.x) and
+`fix/att-primer-neutral-default-5.x`; the CHANGELOG entry is "Unreleased" on
+both. Next step: the maintainer decides on the release (6.1.1 / 5.6.1), then
+PRs into `main` and `5.x` and the tags.
+
+## Previous phase
+
 **Phase 35 — 6.1.0 / 5.6.0: ad clicks reach the app (issue #21,
 2026-12-12)** — **shipped and published 2026-12-14** (ADR-088…091). 6.1.0
 (the click hook, both native template slots, the google_mobile_ads `^9.3.0`
@@ -95,7 +105,7 @@ reason needs a new `AdBlockReason` case, which is breaking (ADR-088
 Rejected). Decided 2026-12-14: 7.0, with its own reason — issue #24; #21
 closed as completed.
 
-## Previous phase
+### Before that
 
 **Phase 34 — 6.0.0, the simplification release (2026-11-18)** — **shipped and
 published** (ADR-083…087). 5.5.0: PR #19 squash-merged as `8416e87`, tag

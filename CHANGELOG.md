@@ -1,3 +1,16 @@
+## Unreleased
+
+### FIXED
+
+- **The default ATT primer no longer breaks App Store Guideline 5.1.1(iv).**
+  `AttExplainerContent()` had a "Got it" button and a text that argued for
+  allowing ("Allowing it helps us show ads that are more relevant to you").
+  App Review wants "Continue" or "Next" on the button before Apple's tracking
+  prompt, and no argument for one answer; it rejected an app for that button on
+  2026-12-30. The defaults are now "About tracking" / "Continue", with a
+  neutral text. No API change. **If you pass your own `attExplainerContent`,
+  check its button and text**: these defaults do not reach them.
+
 ## 6.1.0
 
 Ad clicks reach the app, for a guard against invalid clicks (issue #21).

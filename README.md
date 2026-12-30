@@ -289,7 +289,9 @@ to tracking (Guideline 5.1.1(iv)).
   AttExplainerScreen.presenter(navigatorKey)`. ad_flow asks after the GDPR
   flow, never after a GDPR refusal, and never before the form on an offline
   launch. Do not also configure the console IDFA message. Localize its copy
-  with `attExplainerContent`.
+  with `attExplainerContent`; the button must say "Continue" or "Next" (App
+  Review rejects "Got it") and the text must not argue for allowing
+  (Guideline 5.1.1(iv)), like the defaults.
 
 Nothing of your own goes before the GDPR form: Google's message explains the
 choice itself (style it under *Privacy & messaging*), and an extra screen in
