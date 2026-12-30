@@ -9,10 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const content = AttExplainerContent(
-    title: 'Allow tracking?',
+    title: 'About tracking here',
     description: 'Apple will ask on the next screen.',
     footnote: 'It will not change how many ads you see.',
-    continueLabel: 'Got it',
+    continueLabel: 'Next',
   );
 
   // Pumps a button that opens the primer; if [capture] is given it receives
@@ -42,22 +42,22 @@ void main() {
 
   testWidgets('renders the title, description and footnote', (tester) async {
     await pumpAndOpen(tester);
-    expect(find.text('Allow tracking?'), findsOneWidget);
+    expect(find.text('About tracking here'), findsOneWidget);
     expect(find.text('Apple will ask on the next screen.'), findsOneWidget);
     expect(
       find.text('It will not change how many ads you see.'),
       findsOneWidget,
     );
-    expect(find.text('Got it'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
   });
 
   testWidgets('the continue button dismisses the primer', (tester) async {
     Future<void>? result;
     await pumpAndOpen(tester, capture: (f) => result = f);
-    await tester.tap(find.text('Got it'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await result; // completes on dismissal
-    expect(find.text('Allow tracking?'), findsNothing);
+    expect(find.text('About tracking here'), findsNothing);
   });
 
   testWidgets('renders the shipped default copy', (tester) async {
@@ -66,7 +66,7 @@ void main() {
         home: AttExplainerScreen(content: AttExplainerContent()),
       ),
     );
-    expect(find.text('Allow tracking?'), findsOneWidget);
-    expect(find.text('Got it'), findsOneWidget);
+    expect(find.text('About tracking'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
   });
 }

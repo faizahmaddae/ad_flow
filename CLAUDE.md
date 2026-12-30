@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-`ad_flow` (v5.6.0; the docs folder history says "v2" — same architecture) — a Flutter package that wraps **`google_mobile_ads ^9.3.0`** (AdMob) into a policy-compliant, DI-based ad layer: banner, interstitial, rewarded, rewarded-interstitial, native and app-open ads, plus UMP consent and (opt-in) iOS ATT. Android + iOS only. Also depends on `app_tracking_transparency` (iOS ATT, opt-in mode) and `shared_preferences` (frequency-cap persistence).
+`ad_flow` (v5.6.1; the docs folder history says "v2" — same architecture) — a Flutter package that wraps **`google_mobile_ads ^9.3.0`** (AdMob) into a policy-compliant, DI-based ad layer: banner, interstitial, rewarded, rewarded-interstitial, native and app-open ads, plus UMP consent and (opt-in) iOS ATT. Android + iOS only. Also depends on `app_tracking_transparency` (iOS ATT, opt-in mode) and `shared_preferences` (frequency-cap persistence).
 
 **This is the `5.x` maintenance branch** (cut at `v5.5.0`) for apps still on `^5`: back-ports only. `main` is 6.x and its docs are the live record. Release: PR into `5.x`, then an annotated `v5.*` tag on the merge commit (`publish.yml` publishes; never `dart pub publish`).
 
