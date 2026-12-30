@@ -58,7 +58,7 @@ Set up the ad_flow Flutter package (AdMob) in my project. Do it idiomatically �
    • If you find any: show me what it is, then REPLACE it with ad_flow equivalents and remove the
      old implementation (and the direct google_mobile_ads dependency if nothing else uses it).
    • If none: do a clean fresh integration.
-3. Add ad_flow: ^5.6.0 to pubspec and meet its min versions (Flutter >=3.38.1, iOS 13,
+3. Add ad_flow: ^5.6.1 to pubspec and meet its min versions (Flutter >=3.38.1, iOS 13,
    Android minSdk 24 / compileSdk 36). Platform setup: Android APPLICATION_ID meta-data, iOS
    GADApplicationIdentifier + NSUserTrackingUsageDescription + SKAdNetworkItems. Remind me to
    publish & verify app-ads.txt.
@@ -80,7 +80,7 @@ Upgrade my project's ad_flow to the latest release. Be careful — older majors 
 
 1. FIRST read ad_flow's MIGRATION.md plus the current README and public API
    (package:ad_flow/ad_flow.dart). Use only symbols that exist there.
-2. Bump ad_flow to ^5.6.0 and meet its min versions (Flutter >=3.38.1, Dart >=3.10, iOS 13,
+2. Bump ad_flow to ^5.6.1 and meet its min versions (Flutter >=3.38.1, Dart >=3.10, iOS 13,
    Android minSdk 24 / compileSdk 36; adopt the iOS UISceneDelegate lifecycle if I have a custom AppDelegate).
 3. Find EVERY older ad_flow usage (legacy AdFlow.instance/initializeWithExplainer/EasyBannerAd, old
    managers/widgets, a broad google_mobile_ads re-export). List them, then migrate each per MIGRATION.md.
@@ -106,7 +106,7 @@ to anchoredSize: AnchoredBannerSize.classic to keep the old ~60dp height).
 
 ```yaml
 dependencies:
-  ad_flow: ^5.6.0
+  ad_flow: ^5.6.1
 ```
 
 Requirements (from `google_mobile_ads` 9.3): Flutter ≥ 3.38.1, Dart ≥ 3.10,
@@ -637,7 +637,9 @@ Before 5.5.0, client-driven ATT ran first and produced exactly that.
   form, and it waits for a later attempt when the consent flow failed
   (offline), so the tracking question can never come before the form. In
   this mode do **not** also configure the UMP IDFA message in the AdMob
-  console.
+  console. Keep the primer neutral: App Review wants "Continue" or "Next" on
+  its button (it rejects "Got it") and no argument for allowing (Guideline
+  5.1.1(iv)).
 
 Either way, add `NSUserTrackingUsageDescription` to `Info.plist`.
 
