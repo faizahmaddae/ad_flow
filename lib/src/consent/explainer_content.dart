@@ -74,15 +74,20 @@ class ConsentExplainerContent {
 ///
 /// Immutable and `const`-constructible with sensible English defaults —
 /// override the fields (or [copyWith]) to localize.
+///
+/// App Review holds this screen to App Store Guideline 5.1.1(iv): the button
+/// says "Continue" or "Next" (it rejects "Got it"), and the text explains
+/// without arguing for allowing. Keep your own copy to that too.
 class AttExplainerContent {
   /// Creates ATT primer copy; defaults are generic English strings.
   const AttExplainerContent({
-    this.title = 'Allow tracking?',
+    this.title = 'About tracking',
     this.description =
         'On the next screen Apple will ask if you allow tracking. '
-        'Allowing it helps us show ads that are more relevant to you.',
+        'This app would use that permission for the ads it shows. '
+        'The choice is yours.',
     this.footnote = "Your choice won't affect the number of ads you see.",
-    this.continueLabel = 'Got it',
+    this.continueLabel = 'Continue',
   });
 
   /// Headline.
